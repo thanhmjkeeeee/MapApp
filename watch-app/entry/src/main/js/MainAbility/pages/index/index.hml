@@ -1,0 +1,22 @@
+<stack class="root" onclick="onTap" onswipe="onSwipe">
+    <canvas ref="map" class="map" onclick="onTap"></canvas>
+
+    <text class="top-time" show="{{ mapOn }}">{{ time }}</text>
+    <text class="top-speed" show="{{ mapOn }}">{{ speed }}</text>
+    <text class="top-unit" show="{{ mapOn }}">km/h</text>
+    <text class="top-gps" show="{{ mapOn }}">GPS</text>
+    <text class="bot-dist" show="{{ mapOn }}">{{ dist }}</text>
+    <text class="bot-street" show="{{ mapOn }}">{{ street }}</text>
+    <text class="bot-sum" show="{{ mapOn }}">{{ sum }}</text>
+
+    <text class="min-dist" show="{{ minOn }}">{{ dist }}</text>
+    <text class="min-street" show="{{ minOn }}">{{ street }}</text>
+    <text class="min-sum" show="{{ minOn }}">{{ sum }}</text>
+
+    <text class="st-time" show="{{ stateOn }}">{{ time }}</text>
+    <text class="st-title" show="{{ stNorm }}">{{ title }}</text>
+    <text class="st-title-warn" show="{{ stWarn }}">{{ title }}</text>
+    <text class="st-title-ok" show="{{ stOk }}">{{ title }}</text>
+    <text class="st-sub" show="{{ stateOn }}">{{ sub }}</text>
+    <text class="st-note" show="{{ stateOn }}">{{ note }}</text>
+</stack>

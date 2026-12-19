@@ -1,0 +1,14 @@
+# Sao chép tệp này thành local.properties (tệp đó không đưa lên git) rồi điền giá trị.
+
+# Đường dẫn Android SDK (Android Studio tự ghi dòng này).
+# sdk.dir=/duong/dan/toi/Android/Sdk
+
+# Services key của VIETMAP (https://maps.vietmap.vn). Để trống thì ứng dụng dùng bản đồ mô phỏng.
+vietmap.apiKey=
+
+# Tên gói của ứng dụng trên đồng hồ: bundleName trong config.json
+# (watch-app: vn.fitmap.watch, watch-probe: vn.fitmap.probe).
+watch.pkgName=
+
+# Vân tay chứng chỉ ký của ứng dụng đồng hồ, truyền cho P2pClient.setPeerFingerPrint.
+watch.fingerprint=

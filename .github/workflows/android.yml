@@ -1,0 +1,58 @@
+# Chạy test của :core và dựng APK debug của ứng dụng Android.
+name: Android
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # gradle-wrapper.jar được sao chép từ dự án tham chiếu: đối chiếu checksum với bản phát hành chính thức của Gradle.
+      - name: Kiểm tra Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Cài Gradle (có cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cấp quyền chạy cho gradlew
+        run: chmod +x gradlew
+
+      - name: Test mô-đun :core
+        run: ./gradlew :core:test
+
+      - name: Dựng APK debug
+        run: ./gradlew :app:assembleDebug
+
+      - name: Lưu APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitmap-navigation-debug-apk
+          path: android-app/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Lưu báo cáo test khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-test-report
+          path: android-app/core/build/reports/tests/test
+          if-no-files-found: ignore

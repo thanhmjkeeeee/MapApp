@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "FitMap Navigation"
+    },
+    {
+      "name": "MainAbility_desc",
+      "value": "FitMap Navigation"
+    },
+    {
+      "name": "MainAbility_label",
+      "value": "FitMap"
+    }
+  ]
+}

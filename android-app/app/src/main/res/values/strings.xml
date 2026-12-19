@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FitMap Navigation</string>
+    <string name="poc_title">Thử nghiệm kết nối đồng hồ</string>
+
+    <!-- Kết nối đồng hồ -->
+    <string name="section_link">Kết nối đồng hồ</string>
+    <string name="label_health">Huawei Health</string>
+    <string name="health_installed">Đã cài</string>
+    <string name="health_missing">Chưa cài</string>
+    <string name="label_wear_permission">Quyền Wear Engine</string>
+    <string name="permission_granted">Đã cấp</string>
+    <string name="permission_denied">Chưa cấp</string>
+    <string name="permission_unknown">Chưa kiểm tra</string>
+    <string name="label_device">Đồng hồ</string>
+    <string name="device_none">Chưa tìm thấy</string>
+    <string name="device_connected">%1$s – đang kết nối</string>
+    <string name="device_disconnected">%1$s – mất kết nối</string>
+    <string name="label_receiver">Nhận tin từ đồng hồ</string>
+    <string name="receiver_registered">Đã đăng ký</string>
+    <string name="receiver_not_registered">Chưa đăng ký</string>
+    <string name="label_peer">Ứng dụng đồng hồ</string>
+    <string name="peer_configured">Đã khai báo tên gói và vân tay</string>
+    <string name="peer_missing">Chưa khai báo watch.pkgName và watch.fingerprint</string>
+    <string name="label_ping">Ping</string>
+    <string name="ping_none">Chưa ping</string>
+    <string name="ping_not_installed">%1$d – đồng hồ chưa cài ứng dụng (%2$d ms)</string>
+    <string name="ping_not_running">%1$d – ứng dụng đồng hồ chưa mở (%2$d ms)</string>
+    <string name="ping_running">%1$d – ứng dụng đồng hồ đang chạy (%2$d ms)</string>
+    <string name="ping_other">Mã %1$d (%2$d ms)</string>
+    <string name="label_error">Lỗi gần nhất</string>
+    <string name="btn_grant_wear">Cấp quyền Wear Engine</string>
+    <string name="btn_find_watch">Tìm đồng hồ</string>
+    <string name="btn_ping">Ping</string>
+
+    <!-- Gửi thử -->
+    <string name="section_send">Gửi thử</string>
+    <string name="field_text">Dòng chữ gửi sang đồng hồ</string>
+    <string name="btn_send_text">Gửi dòng chữ</string>
+    <string name="btn_send_map">Gửi dữ liệu bản đồ mẫu</string>
+    <string name="btn_stream_start">Gửi tọa độ GPS liên tục</string>
+    <string name="btn_stream_stop">Dừng gửi tọa độ GPS</string>
+    <string name="label_location_permission">Quyền vị trí</string>
+    <string name="label_notification_permission">Quyền thông báo</string>
+    <string name="label_gps">GPS của máy</string>
+    <string name="gps_on">Đang bật</string>
+    <string name="gps_off">Đang tắt</string>
+    <string name="btn_grant_runtime">Cấp quyền vị trí và thông báo</string>
+    <string name="label_stream">Trạng thái gửi</string>
+    <string name="stream_idle">Chưa gửi</string>
+    <string name="stream_waiting">Đang chờ GPS</string>
+    <string name="stream_running">Đang gửi, tuyến %1$s</string>
+    <string name="label_fix">Vị trí gần nhất</string>
+    <string name="fix_none">Chưa có</string>
+    <string name="fix_value">%1$s, %2$s · sai số %3$d m · %4$d km/h</string>
+    <string name="label_lu_count">Số bản tin vị trí đã gửi</string>
+    <string name="label_watch_message">Tin gần nhất từ đồng hồ</string>
+    <string name="watch_message_none">Chưa nhận</string>
+    <string name="background_location_note">Ứng dụng tiếp tục lấy vị trí khi tắt màn hình nhờ dịch vụ chạy kèm thông báo \"Đang gửi vị trí sang đồng hồ\". Ứng dụng không xin quyền vị trí \"Luôn cho phép\"; chỉ cần chọn \"Khi dùng ứng dụng\" và bắt đầu gửi khi ứng dụng đang mở.</string>
+
+    <!-- Độ trễ và thông lượng -->
+    <string name="section_stats">Độ trễ và thông lượng</string>
+    <string name="label_frames">Khung đã gửi</string>
+    <string name="label_frames_ok">Khung thành công</string>
+    <string name="label_failures">Khung lỗi</string>
+    <string name="label_bytes">Tổng số byte</string>
+    <string name="label_latency_min">Độ trễ nhỏ nhất</string>
+    <string name="label_latency_avg">Độ trễ trung bình</string>
+    <string name="label_latency_max">Độ trễ lớn nhất</string>
+    <string name="label_throughput">Thông lượng</string>
+    <string name="value_ms">%1$d ms</string>
+    <string name="value_bytes_per_second">%1$d byte/giây</string>
+    <string name="btn_export_csv">Xuất CSV</string>
+    <string name="btn_reset_stats">Xóa số liệu</string>
+    <string name="export_done">Đã ghi tệp: %1$s</string>
+    <string name="export_failed">Không ghi được tệp: %1$s</string>
+
+    <!-- Thiết lập -->
+    <string name="section_settings">Thiết lập</string>
+    <string name="setting_sync">Đồng bộ sang đồng hồ</string>
+    <string name="setting_interval">Chu kỳ cập nhật vị trí</string>
+    <string name="interval_seconds">%1$d giây</string>
+    <string name="setting_zoom">Mức thu phóng gợi ý</string>
+    <string name="zoom_near">Gần</string>
+    <string name="zoom_medium">Vừa</string>
+    <string name="zoom_far">Xa</string>
+    <string name="setting_vibration">Rung báo sắp rẽ</string>
+    <string name="setting_reconnect">Tự kết nối lại</string>
+
+    <!-- Nhật ký -->
+    <string name="section_log">Nhật ký</string>
+    <string name="log_empty">Chưa có dòng nào</string>
+
+    <!-- Thông báo của dịch vụ nền -->
+    <string name="notification_channel_name">Dẫn đường</string>
+    <string name="notification_channel_description">Thông báo khi ứng dụng đang gửi vị trí sang đồng hồ</string>
+    <string name="notification_title">FitMap Navigation</string>
+    <string name="notification_text">Đang gửi vị trí sang đồng hồ</string>
+    <string name="notification_stop">Dừng</string>
+</resources>

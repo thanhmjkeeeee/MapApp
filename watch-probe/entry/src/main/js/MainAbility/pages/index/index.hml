@@ -1,0 +1,18 @@
+<stack class="root" onclick="onTap" onswipe="onSwipe">
+    <canvas ref="cv" class="cv" onclick="onTap"></canvas>
+
+    <text class="brand" show="{{ home }}">FitMap</text>
+    <text class="clock" show="{{ home }}">{{ time }}</text>
+    <text class="hint" show="{{ home }}">Chạm để chạy kiểm tra</text>
+
+    <text class="line l1" show="{{ probing }}">{{ screenLine }}</text>
+    <text class="line l2" show="{{ probing }}">{{ canvasLine }}</text>
+    <text class="line l3" show="{{ probing }}">{{ fillLine }}</text>
+    <text class="line l4" show="{{ probing }}">{{ apiLine }}</text>
+    <text class="line l5" show="{{ probing }}">{{ vibrateLine }}</text>
+    <text class="line l6" show="{{ probing }}">{{ keepLine }}</text>
+    <text class="line l7" show="{{ probing }}">{{ tickLine }}</text>
+    <text class="line l8" show="{{ probing }}">{{ linkLine }}</text>
+    <text class="line l9" show="{{ probing }}">{{ lastLine }}</text>
+    <text class="line l10" show="{{ probing }}">{{ jsLine }}</text>
+</stack>

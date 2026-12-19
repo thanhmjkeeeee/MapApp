@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitMap Simulator</title>
+<meta name="claude:search" content="Trình mô phỏng FitMap Navigation: một điện thoại Android và một đồng hồ Huawei Watch Fit 4 chạy cùng một hành trình dẫn đường. Người dùng tìm điểm đến, chạy thử, đổi tốc độ, giả lập mất GPS, mất Bluetooth và đi sai đường để xem bản đồ trên đồng hồ phản ứng. Giao diện gồm hai thiết bị đặt cạnh nhau, thanh điều khiển và bảng bản tin đồng bộ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Bàn thử thiết bị: nền bê tông xám, xanh biển báo giao thông làm màu nhấn, hai thiết bị màu đen là trung tâm. */
+:root{--bench:#dfe2db;--surface:#f3f4f0;--ink:#1a1e22;--muted:#596057;--line:#c2c6bc;--sign:#0b4fa0;--sign-ink:#fff;--amber:#e9a800;--danger:#b83220;--ok:#1f7a3d}
+@media (prefers-color-scheme:dark){:root{--bench:#17191c;--surface:#212428;--ink:#e9ebe6;--muted:#9da39a;--line:#393d43;--sign:#5aa2ff;--sign-ink:#0c1420;--danger:#ff7a5c;--ok:#5fcf86}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bench);color:var(--ink);font:400 15px/1.45 "Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 20px 40px}
+h1,h2,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.top h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.top p{color:var(--muted);flex:1 1 320px;max-width:62ch}
+.top .tag{font-size:13px;font-weight:500;border:1px solid var(--line);border-radius:4px;padding:2px 8px;color:var(--muted)}
+</style>
+<header class="top">
+  <h1>FitMap Simulator</h1>
+  <p>Nhấn Chạy thử để đi hành trình mẫu, hoặc tìm điểm đến trên điện thoại. Chạm vào màn hình đồng hồ để đổi giữa bản đồ và chỉ dẫn tối giản.</p>
+  <span class="tag">Bản đồ, GPS và Bluetooth là dữ liệu mô phỏng</span>
+</header>
+
+<style>
+.bench{display:grid;grid-template-columns:1fr 84px 1fr;gap:0;align-items:start;padding:22px 0 8px}
+.bay{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+.bay h2{font-size:14px;font-weight:600;color:var(--muted)}
+.link{align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:230px;color:var(--sign)}
+.link svg{width:64px;height:20px}
+.link span{font-size:12px;font-weight:600}
+.link.down{color:var(--danger)}
+.link.down svg{opacity:.35}
+@media (max-width:760px){.bench{grid-template-columns:1fr}.link{margin:6px 0;transform:rotate(90deg)}.link span{display:none}}
+
+/* Điện thoại */
+.phone{--p-surface:#fff;--p-ink:#161a1e;--p-muted:#5d645b;--p-line:#dfe2da;--p-accent:#0b4fa0;width:316px;height:640px;padding:9px;border-radius:40px;background:#0c0d0f;box-shadow:0 14px 30px -18px rgba(0,0,0,.6)}
+.phone[data-theme=dark]{--p-surface:#22262b;--p-ink:#eceee9;--p-muted:#a2a89f;--p-line:#363a40;--p-accent:#5aa2ff}
+.phone-screen{position:relative;width:100%;height:100%;border-radius:31px;overflow:hidden;background:#e9ece4;color:var(--p-ink);font-size:14px}
+#pmap{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.p-layer{position:absolute;left:0;right:0;display:none}
+.phone[data-screen=home] .p-home,.phone[data-screen=preview] .p-preview,.phone[data-screen=nav] .p-nav,.phone[data-screen=arrived] .p-arrived{display:block}
+.p-home{top:0;padding:14px 12px 0}
+.searchbox{display:flex;gap:8px}
+.searchbox input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--p-line);background:var(--p-surface);padding:0 16px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.searchbox input::placeholder{color:var(--p-muted)}
+.round{width:44px;height:44px;border-radius:50%;border:1px solid var(--p-line);background:var(--p-surface);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.round svg{width:20px;height:20px}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chip{height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--p-line);background:var(--p-surface);font-weight:500;font-size:13px}
+#suggest{margin-top:8px;border-radius:14px;background:var(--p-surface);border:1px solid var(--p-line);overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.sg{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--p-line);background:none;padding:9px 14px}
+.sg:last-child{border-bottom:0}
+.sg-name{font-weight:600}
+.sg-dist{color:var(--p-muted);font-size:12px;align-self:center}
+.sg-addr{grid-column:1/-1;color:var(--p-muted);font-size:12px}
+.sg-empty{padding:12px 14px;color:var(--p-muted);font-size:13px}
+.p-fab{position:absolute;right:12px;bottom:58px;display:none}
+.phone[data-screen=home] .p-fab{display:block}
+.p-watch{position:absolute;left:12px;bottom:14px;display:none;height:32px;line-height:30px;padding:0 12px;border-radius:16px;background:var(--p-surface);border:1px solid var(--p-line);font-size:12px;font-weight:600;color:var(--p-accent)}
+.phone[data-screen=home] .p-watch{display:block}
+.p-watch.bad{color:#b83220}
+.p-preview,.p-arrived{bottom:0;background:var(--p-surface);border-radius:20px 20px 0 0;padding:16px 16px 20px;box-shadow:0 -6px 18px rgba(0,0,0,.18)}
+.pv-head{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.pv-head b{font-size:17px;font-weight:700;display:block}
+.pv-head span{color:var(--p-muted);font-size:13px}
+.x{width:32px;height:32px;border-radius:50%;border:1px solid var(--p-line);background:none;font-size:18px;line-height:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:14px 0;border:1px solid var(--p-line);border-radius:10px;overflow:hidden}
+.seg button{height:38px;border:0;background:none;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--p-accent);color:var(--p-surface)}
+.pv-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.pv-facts div{font-size:12px;color:var(--p-muted)}
+.pv-facts b{display:block;font-size:18px;font-weight:700;color:var(--p-ink)}
+.primary{width:100%;height:48px;border-radius:12px;border:0;background:var(--p-accent);color:var(--p-surface);font-weight:700;font-size:16px}
+.p-nav{top:0;bottom:0;pointer-events:none}
+.p-nav>*{pointer-events:auto}
+.nav-banner{margin:12px;border-radius:16px;background:#0b4fa0;color:#fff;padding:12px 14px;display:grid;grid-template-columns:52px 1fr;gap:2px 12px;align-items:center;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.nav-banner.warn{background:#8a5a00;grid-template-columns:1fr}
+.nav-banner.warn #nav-icon{display:none}
+#nav-icon{grid-row:1/3;width:52px;height:52px}
+#nav-dist{font-size:26px;font-weight:700;line-height:1.1}
+#nav-street{font-size:14px;font-weight:500}
+#nav-caption{margin:0 12px;padding:7px 12px;border-radius:10px;background:rgba(12,13,15,.82);color:#fff;font-size:12px}
+.nav-foot{position:absolute;left:0;right:0;bottom:0;background:var(--p-surface);border-radius:20px 20px 0 0;padding:12px 14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;box-shadow:0 -6px 18px rgba(0,0,0,.18)}
+.speed{grid-row:1/3;grid-column:1;width:54px;height:54px;border-radius:50%;border:2px solid var(--p-ink);display:grid;place-content:center;text-align:center;line-height:1}
+.speed b{font-size:19px;font-weight:700}
+.speed i{font-size:9px;font-style:normal;color:var(--p-muted)}
+#nav-left{grid-column:2;grid-row:1;font-weight:700;font-size:16px}
+.nav-sub{grid-column:2;grid-row:2;font-size:12px;color:var(--p-muted)}
+.nav-btns{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px}
+.nav-btns button{height:30px;padding:0 10px;white-space:nowrap;border-radius:8px;border:1px solid var(--p-line);background:none;font-size:12px;font-weight:600}
+.nav-btns .stop{background:#b83220;border-color:#b83220;color:#fff}
+.p-arrived b{font-size:18px;display:block}
+.p-arrived p{color:var(--p-muted);margin:2px 0 14px}
+</style>
+<main class="bench">
+  <section class="bay" aria-label="Điện thoại Android">
+    <h2>Điện thoại Android</h2>
+    <div class="phone" id="phone" data-screen="home" data-theme="light">
+      <div class="phone-screen">
+        <canvas id="pmap" aria-label="Bản đồ trên điện thoại"></canvas>
+        <div class="p-layer p-home">
+          <div class="searchbox">
+            <input id="search" type="search" autocomplete="off" placeholder="Tìm địa điểm, tên đường" aria-label="Tìm địa điểm">
+            <button class="round" id="theme" type="button" aria-label="Chuyển giao diện sáng hoặc tối"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg></button>
+          </div>
+          <div class="chips">
+            <button class="chip" id="chip-home" type="button">Nhà riêng</button>
+            <button class="chip" id="chip-work" type="button">Cơ quan</button>
+          </div>
+          <div id="suggest" hidden></div>
+        </div>
+        <div class="p-fab"><button class="round" id="locate" type="button" aria-label="Định vị lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+        <div class="p-watch" id="p-watch">Watch Fit 4: đã kết nối</div>
+        <div class="p-layer p-preview">
+          <div class="pv-head"><div><b id="pv-name"></b><span id="pv-addr"></span></div><button class="x" id="pv-cancel" type="button" aria-label="Bỏ chọn điểm đến">×</button></div>
+          <div class="seg" role="group" aria-label="Phương tiện">
+            <button id="veh-moto" type="button" aria-pressed="true">Xe máy</button>
+            <button id="veh-car" type="button" aria-pressed="false">Ô tô</button>
+          </div>
+          <div class="pv-facts">
+            <div><b id="pv-dist"></b>Quãng đường</div>
+            <div><b id="pv-time"></b>Thời gian</div>
+            <div><b id="pv-eta"></b>Đến nơi lúc</div>
+          </div>
+          <button class="primary" id="pv-start" type="button">Bắt đầu</button>
+        </div>
+        <div class="p-layer p-nav">
+          <div class="nav-banner" id="nav-banner"><span id="nav-icon"></span><span id="nav-dist"></span><span id="nav-street"></span></div>
+          <p id="nav-caption" hidden></p>
+          <div class="nav-foot">
+            <div class="speed"><b id="nav-speed">0</b><i>km/h</i></div>
+            <div id="nav-left"></div>
+            <div class="nav-btns"><button id="mute" type="button" aria-pressed="false">Bật tiếng</button><button id="stop" class="stop" type="button">Dừng</button></div>
+            <div class="nav-sub"><span id="nav-road"></span>, đến lúc <span id="nav-eta"></span></div>
+          </div>
+        </div>
+        <div class="p-layer p-arrived">
+          <b>Đã đến điểm đích</b>
+          <p id="ar-name"></p>
+          <button class="primary" id="ar-done" type="button">Kết thúc hành trình</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="link" id="link" aria-hidden="true">
+    <svg viewBox="0 0 64 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h56M12 3 4 10l8 7M52 3l8 7-8 7"/></svg>
+    <span>Wear Engine</span>
+  </div>
+
+<style>
+/* Đồng hồ: mọi kích thước bên trong .wlogical tính theo điểm ảnh logic 408 × 480 của Watch Fit 4. */
+.watch{--ws:.72;position:relative;padding:13px;border-radius:calc(86px*var(--ws) + 13px);background:#24272b;box-shadow:inset 0 0 0 2px #3b3f45,0 14px 30px -18px rgba(0,0,0,.6);margin:34px 0 30px}
+.watch::before,.watch::after{content:"";position:absolute;left:22%;right:22%;height:34px;background:#2f3338;z-index:-1}
+.watch::before{top:-30px;border-radius:10px 10px 0 0}
+.watch::after{bottom:-30px;border-radius:0 0 10px 10px}
+.crown{position:absolute;right:-7px;top:26%;width:8px;height:40px;border-radius:3px;background:#3b3f45}
+.watch.buzz{animation:buzz .12s linear 4}
+@keyframes buzz{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+.watch-screen{position:relative;width:calc(408px*var(--ws));height:calc(480px*var(--ws));border-radius:calc(86px*var(--ws));overflow:hidden;background:#000;cursor:pointer}
+.wlogical{position:absolute;left:0;top:0;width:408px;height:480px;transform:scale(var(--ws));transform-origin:0 0;color:#fff;font-family:"Be Vietnam Pro",sans-serif;line-height:1.15;background:#000}
+#wmap{position:absolute;inset:0;display:none}
+[data-map="1"][data-mode=map] #wmap{display:block}
+[data-screen=RECALCULATING] #wmap,[data-screen=LINK_LOST] #wmap{opacity:.3}
+.w-top,.w-bottom,.w-min,.w-state{position:absolute;left:0;right:0;display:none}
+[data-screen=NAVIGATING][data-mode=map] .w-top{display:flex}
+[data-screen=NAVIGATING][data-mode=map] .w-bottom{display:block}
+[data-screen=NAVIGATING][data-mode=turn] .w-min{display:flex}
+.watch-screen:not([data-screen=NAVIGATING]) .w-state{display:flex}
+.w-top{top:0;height:72px;padding:20px 52px 0;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:500;background:rgba(10,11,13,.84)}
+.w-speedbox b{font-size:38px;font-weight:700;line-height:1}
+.w-speedbox i{font-style:normal;font-size:17px;color:#aeb4bd;margin-left:5px}
+.w-gps{color:#5fcf86;font-weight:600}
+.w-bottom{bottom:0;height:156px;padding:12px 44px 0;background:rgba(10,11,13,.84)}
+.w-turn{display:flex;align-items:center;gap:14px}
+.w-turn span{width:60px;height:60px;flex:none}
+.w-turn b{font-size:46px;font-weight:700}
+#w-street{font-size:22px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#w-sum{font-size:19px;color:#aeb4bd;text-align:center;margin-top:6px}
+.w-min{top:0;bottom:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 40px;text-align:center}
+.w-min span{width:170px;height:170px}
+.w-min b{font-size:76px;font-weight:700;line-height:1}
+#w-min-street{font-size:26px;font-weight:500}
+#w-min-sum{font-size:20px;color:#aeb4bd}
+.w-state{top:0;bottom:0;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 44px;text-align:center}
+.w-state b{font-size:32px;font-weight:700}
+.w-state p{font-size:22px;color:#aeb4bd}
+[data-screen=LINK_LOST] .w-state b,[data-screen=DISCONNECTED] .w-state b{color:#ffb84a}
+[data-screen=ARRIVED] .w-state b{color:#5fcf86}
+.bt{font-weight:600}
+.buzzline{min-height:20px;font-size:13px;font-weight:600;color:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:6px 22px;margin:0;font-size:13px}
+.stats div{display:flex;flex-direction:column}
+.stats dt{color:var(--muted);font-size:12px}
+.stats dd{margin:0;font-weight:600}
+</style>
+  <section class="bay" aria-label="Huawei Watch Fit 4">
+    <h2>Huawei Watch Fit 4</h2>
+    <div class="watch" id="watch">
+      <span class="crown"></span>
+      <div class="watch-screen" id="wscreen" data-screen="DISCONNECTED" data-mode="map" data-map="0" tabindex="0" role="button" aria-label="Màn hình đồng hồ, chạm để đổi chế độ hiển thị">
+        <div class="wlogical">
+          <canvas id="wmap" width="408" height="480"></canvas>
+          <div class="w-top"><span id="w-time"></span><span class="w-speedbox"><b id="w-speed">0</b><i>km/h</i></span><span class="w-gps">GPS</span></div>
+          <div class="w-bottom">
+            <div class="w-turn"><span id="w-icon"></span><b id="w-dist"></b></div>
+            <p id="w-street"></p>
+            <p id="w-sum"></p>
+          </div>
+          <div class="w-min"><span id="w-min-icon"></span><b id="w-min-dist"></b><p id="w-min-street"></p><p id="w-min-sum"></p></div>
+          <div class="w-state"><b id="w-state-title"></b><p id="w-state-sub"></p></div>
+        </div>
+      </div>
+    </div>
+    <p class="bt" id="bt">Bluetooth: Đã kết nối</p>
+    <p class="buzzline"><span id="w-buzz" hidden></span></p>
+    <dl class="stats">
+      <div><dt>Lưu lượng</dt><dd id="s-rate">0 B/s</dd></div>
+      <div><dt>Độ trễ</dt><dd id="s-lat">0 ms</dd></div>
+      <div><dt>Khung đã gửi</dt><dd id="s-frames">0</dd></div>
+      <div><dt>Tổng dung lượng</dt><dd id="s-bytes">0 kB</dd></div>
+      <div><dt>Bị mất hoặc loại</dt><dd id="s-drop">0</dd></div>
+      <div><dt>Đồng hồ đang vẽ</dt><dd id="s-tiles">0 ô</dd></div>
+    </dl>
+  </section>
+</main>
+
+<style>
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 16px;border:2px solid var(--ink);border-radius:10px;background:var(--surface)}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.group>span{font-size:13px;color:var(--muted);font-weight:500}
+.btn{height:40px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:none;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.go{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.btn.fault[aria-pressed=true]{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.sm{padding:0 11px;min-width:44px}
+.clock{margin-left:auto;font-weight:600}
+.msgs{margin-top:18px}
+.msgs h2{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.msgs table{width:100%;border-collapse:collapse;font-size:13px}
+.msgs td{padding:4px 10px 4px 0;border-top:1px solid var(--line);white-space:nowrap}
+.msgs td:nth-child(3){font-weight:600;width:60%}
+.msgs tr.lost td{color:var(--danger)}
+.msgs .assume{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+<section class="controls" aria-label="Điều khiển mô phỏng">
+  <div class="group">
+    <button class="btn go" id="play" type="button">▶ Chạy thử</button>
+    <button class="btn" id="pause" type="button" disabled>⏸ Tạm dừng</button>
+  </div>
+  <div class="group" role="group" aria-label="Tốc độ mô phỏng">
+    <span>Tốc độ</span>
+    <button class="btn sm" data-mult="1" type="button" aria-pressed="true">×1</button>
+    <button class="btn sm" data-mult="2" type="button" aria-pressed="false">×2</button>
+    <button class="btn sm" data-mult="5" type="button" aria-pressed="false">×5</button>
+    <button class="btn sm" data-mult="10" type="button" aria-pressed="false">×10</button>
+  </div>
+  <div class="group">
+    <button class="btn fault" id="gps" type="button" aria-pressed="false">Giả lập mất GPS</button>
+    <button class="btn fault" id="btx" type="button" aria-pressed="false">Mất Bluetooth</button>
+    <button class="btn fault" id="wrong" type="button" aria-pressed="false" disabled>Đi sai đường</button>
+    <button class="btn" id="reset" type="button">Làm lại</button>
+  </div>
+  <span class="clock" id="s-clock">08:05</span>
+</section>
+
+<section class="msgs" aria-label="Bản tin đồng bộ gần nhất">
+  <h2>Bản tin đồng bộ gần nhất</h2>
+  <table><tbody id="log"></tbody></table>
+  <p class="assume">Kênh truyền mô phỏng giả định độ trễ 180 ms, 3 kB/s, khung tối đa 900 byte. Số liệu thật phải đo trên Watch Fit 4.</p>
+</section>
+
+</div>
+<script>(() => {
+  // shared/geo.js
+  var EARTH_R = 6371e3;
+  var DEG = Math.PI / 180;
+  function makeProjector(lat0, lon0) {
+    var k = Math.cos(lat0 * DEG);
+    var m = EARTH_R * DEG;
+    return {
+      lat0,
+      lon0,
+      toXY: function(lat, lon) {
+        return [(lon - lon0) * m * k, (lat - lat0) * m];
+      },
+      toLatLon: function(x, y) {
+        return [lat0 + y / m, lon0 + x / (m * k)];
+      }
+    };
+  }
+  function dist(ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function bearing(ax, ay, bx, by) {
+    var b = Math.atan2(bx - ax, by - ay) / DEG;
+    return b < 0 ? b + 360 : b;
+  }
+  function angleDiff(a, b) {
+    var d = (b - a) % 360;
+    if (d > 180) d -= 360;
+    if (d <= -180) d += 360;
+    return d;
+  }
+  function projectOnSegment(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var l2 = dx * dx + dy * dy;
+    var t = l2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / l2;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    var x = ax + t * dx, y = ay + t * dy;
+    return { t, x, y, d: dist(px, py, x, y) };
+  }
+  function clipSegment(ax, ay, bx, by, x0, y0, x1, y1) {
+    var dx = bx - ax, dy = by - ay, t0 = 0, t1 = 1;
+    var p = [-dx, dx, -dy, dy], q = [ax - x0, x1 - ax, ay - y0, y1 - ay];
+    for (var i = 0; i < 4; i++) {
+      if (p[i] === 0) {
+        if (q[i] < 0) return null;
+      } else {
+        var r = q[i] / p[i];
+        if (p[i] < 0) {
+          if (r > t1) return null;
+          if (r > t0) t0 = r;
+        } else {
+          if (r < t0) return null;
+          if (r < t1) t1 = r;
+        }
+      }
+    }
+    return [ax + t0 * dx, ay + t0 * dy, ax + t1 * dx, ay + t1 * dy];
+  }
+
+  // shared/codec.js
+  var PROTOCOL_VERSION = 1;
+  var T = {
+    CONNECTION_STATUS: "CS",
+    NAVIGATION_START: "NS",
+    ROUTE_DATA: "RD",
+    MAP_DATA: "MD",
+    LOCATION_UPDATE: "LU",
+    MANEUVER_UPDATE: "MU",
+    ROUTE_RECALCULATION: "RR",
+    NAVIGATION_STOP: "NX",
+    ARRIVAL: "AR",
+    SYNC_REQUEST: "SQ",
+    // đồng hồ → điện thoại: yêu cầu gửi lại trạng thái
+    COMMAND: "CM"
+    // đồng hồ → điện thoại: dừng hành trình, tắt/bật tiếng
+  };
+  var SIGN = {
+    U_TURN: -98,
+    SHARP_LEFT: -3,
+    LEFT: -2,
+    SLIGHT_LEFT: -1,
+    CONTINUE: 0,
+    SLIGHT_RIGHT: 1,
+    RIGHT: 2,
+    SHARP_RIGHT: 3,
+    FINISH: 4,
+    VIA: 5,
+    ROUNDABOUT: 6,
+    KEEP_LEFT: -7,
+    KEEP_RIGHT: 7
+  };
+  var DEFAULT_MAX_FRAME = 900;
+  var CRC_TABLE = null;
+  function crcTable() {
+    if (CRC_TABLE) return CRC_TABLE;
+    CRC_TABLE = [];
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      CRC_TABLE[n] = c >>> 0;
+    }
+    return CRC_TABLE;
+  }
+  function crc32(str) {
+    var t = crcTable(), c = 4294967295;
+    for (var i = 0; i < str.length; i++) c = t[(c ^ str.charCodeAt(i)) & 255] ^ c >>> 8;
+    var h = ((c ^ 4294967295) >>> 0).toString(16);
+    while (h.length < 8) h = "0" + h;
+    return h;
+  }
+  function asciiJson(obj) {
+    return JSON.stringify(obj).replace(/[\u0080-\uffff]/g, function(ch) {
+      var h = ch.charCodeAt(0).toString(16);
+      while (h.length < 4) h = "0" + h;
+      return "\\u" + h;
+    });
+  }
+  function encodeMessage(msg, xferId, maxFrame) {
+    var max = maxFrame || DEFAULT_MAX_FRAME;
+    msg.v = PROTOCOL_VERSION;
+    var body = asciiJson(msg);
+    if (body.length <= max) return [body];
+    var crc = crc32(body);
+    var room = max - 40;
+    var n = Math.ceil(body.length / room);
+    var frames = [];
+    for (var i = 0; i < n; i++) {
+      frames.push("#" + xferId + "," + i + "," + n + "," + crc + ";" + body.substr(i * room, room));
+    }
+    return frames;
+  }
+  function createAssembler(timeoutMs) {
+    var ttl = timeoutMs || 15e3;
+    var pending = {};
+    var stats = { ok: 0, crcError: 0, parseError: 0, expired: 0 };
+    function parse(body) {
+      try {
+        var m = JSON.parse(body);
+        if (!m || m.v !== PROTOCOL_VERSION || !m.t) {
+          stats.parseError++;
+          return null;
+        }
+        stats.ok++;
+        return m;
+      } catch (e) {
+        stats.parseError++;
+        return null;
+      }
+    }
+    return {
+      stats,
+      feed: function(frame2, nowMs) {
+        var id;
+        for (id in pending) {
+          if (nowMs - pending[id].at > ttl) {
+            delete pending[id];
+            stats.expired++;
+          }
+        }
+        if (frame2.charAt(0) !== "#") return parse(frame2);
+        var sep = frame2.indexOf(";");
+        if (sep < 0) {
+          stats.parseError++;
+          return null;
+        }
+        var head = frame2.substring(1, sep).split(",");
+        if (head.length !== 4) {
+          stats.parseError++;
+          return null;
+        }
+        id = head[0];
+        var i = parseInt(head[1], 10), n = parseInt(head[2], 10);
+        var p = pending[id];
+        if (!p || p.n !== n || p.crc !== head[3]) {
+          p = pending[id] = { n, crc: head[3], parts: [], got: 0, at: nowMs };
+        }
+        if (p.parts[i] === void 0) {
+          p.parts[i] = frame2.substring(sep + 1);
+          p.got++;
+        }
+        p.at = nowMs;
+        if (p.got < n) return null;
+        delete pending[id];
+        var body = p.parts.join("");
+        if (crc32(body) !== p.crc) {
+          stats.crcError++;
+          return null;
+        }
+        return parse(body);
+      },
+      reset: function() {
+        pending = {};
+      }
+    };
+  }
+  function packPoints(pts) {
+    var out = [], px = 0, py = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var x = Math.round(pts[i][0]), y = Math.round(pts[i][1]);
+      out.push(x - px, y - py);
+      px = x;
+      py = y;
+    }
+    return out;
+  }
+  function unpackPoints(flat) {
+    var out = [], x = 0, y = 0;
+    for (var i = 0; i + 1 < flat.length; i += 2) {
+      x += flat[i];
+      y += flat[i + 1];
+      out.push([x, y]);
+    }
+    return out;
+  }
+
+  // shared/navigator.js
+  function buildRoute(id, pts, maneuvers, totalTimeSec) {
+    var cum = [0];
+    for (var i = 1; i < pts.length; i++) {
+      cum.push(cum[i - 1] + dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+    }
+    var total = cum[cum.length - 1];
+    var mans = [];
+    for (var j = 0; j < maneuvers.length; j++) {
+      var m = maneuvers[j];
+      mans.push({ idx: m.idx, sign: m.sign, street: m.street || "", at: cum[m.idx] });
+    }
+    if (!mans.length || mans[mans.length - 1].sign !== SIGN.FINISH) {
+      mans.push({ idx: pts.length - 1, sign: SIGN.FINISH, street: "", at: total });
+    }
+    return { id, pts, cum, total, maneuvers: mans, time: totalTimeSec || 0 };
+  }
+  function signFromAngle(delta) {
+    var a = Math.abs(delta);
+    if (a > 160) return SIGN.U_TURN;
+    var right = delta > 0;
+    if (a < 20) return SIGN.CONTINUE;
+    if (a < 50) return right ? SIGN.SLIGHT_RIGHT : SIGN.SLIGHT_LEFT;
+    if (a < 125) return right ? SIGN.RIGHT : SIGN.LEFT;
+    return right ? SIGN.SHARP_RIGHT : SIGN.SHARP_LEFT;
+  }
+  var DEFAULT_NAV_OPTIONS = {
+    offRouteMeters: 35,
+    // ngưỡng lệch tuyến tối thiểu
+    offRouteAccuracyK: 1.5,
+    // ngưỡng = max(offRouteMeters, accuracy × K)
+    offRouteFixes: 3,
+    // số lần định vị liên tiếp vượt ngưỡng
+    arriveMeters: 25,
+    searchBack: 2,
+    // cửa sổ tìm đoạn gần nhất quanh đoạn hiện tại
+    searchAhead: 12
+  };
+  function createRouteTracker(route, options) {
+    var o = options || DEFAULT_NAV_OPTIONS;
+    var seg = 0, offCount = 0, manIdx = 0;
+    function nearest(x, y, from, to) {
+      var best = null;
+      for (var i = Math.max(0, from); i <= Math.min(route.pts.length - 2, to); i++) {
+        var a = route.pts[i], b = route.pts[i + 1];
+        var p = projectOnSegment(x, y, a[0], a[1], b[0], b[1]);
+        if (!best || p.d < best.d) {
+          best = p;
+          best.seg = i;
+        }
+      }
+      return best;
+    }
+    return {
+      route,
+      // fix: {x, y, speed (m/s), bearing (độ), accuracy (m)}
+      update: function(fix) {
+        var limit = Math.max(o.offRouteMeters, (fix.accuracy || 0) * o.offRouteAccuracyK);
+        var p = nearest(fix.x, fix.y, seg - o.searchBack, seg + o.searchAhead);
+        if (!p || p.d > limit) {
+          var g = nearest(fix.x, fix.y, 0, route.pts.length - 2);
+          if (g && (!p || g.d < p.d - 10)) p = g;
+        }
+        seg = p.seg;
+        var a = route.pts[seg], b = route.pts[seg + 1];
+        var along = route.cum[seg] + p.t * (route.cum[seg + 1] - route.cum[seg]);
+        if (p.d > limit) offCount++;
+        else offCount = 0;
+        while (manIdx < route.maneuvers.length - 1 && route.maneuvers[manIdx].at <= along + 5) manIdx++;
+        var man = route.maneuvers[manIdx];
+        var remaining = Math.max(0, route.total - along);
+        var avg = route.time > 0 ? route.total / route.time : 8;
+        return {
+          x: p.x,
+          y: p.y,
+          seg,
+          along,
+          routeBearing: bearing(a[0], a[1], b[0], b[1]),
+          distanceFromRoute: p.d,
+          offRoute: offCount >= o.offRouteFixes,
+          maneuver: man,
+          maneuverIndex: manIdx,
+          distanceToTurn: Math.max(0, man.at - along),
+          remainingDistance: remaining,
+          remainingTime: Math.round(remaining / avg),
+          arrived: remaining <= o.arriveMeters
+        };
+      }
+    };
+  }
+  function maneuversFromGeometry(pts, names) {
+    var out = [];
+    for (var i = 1; i < pts.length - 1; i++) {
+      var b1 = bearing(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+      var b2 = bearing(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      var d = angleDiff(b1, b2);
+      var renamed = names[i] !== names[i - 1];
+      var sign = signFromAngle(d);
+      if (sign !== SIGN.CONTINUE || renamed && Math.abs(d) >= 20) {
+        out.push({ idx: i, sign, street: names[i] });
+      }
+    }
+    out.push({ idx: pts.length - 1, sign: SIGN.FINISH, street: "" });
+    return out;
+  }
+  function signText(sign) {
+    switch (sign) {
+      case SIGN.U_TURN:
+        return "Quay đầu";
+      case SIGN.SHARP_LEFT:
+        return "Rẽ gắt trái";
+      case SIGN.LEFT:
+        return "Rẽ trái";
+      case SIGN.SLIGHT_LEFT:
+        return "Chếch trái";
+      case SIGN.KEEP_LEFT:
+        return "Đi về bên trái";
+      case SIGN.CONTINUE:
+        return "Đi thẳng";
+      case SIGN.SLIGHT_RIGHT:
+        return "Chếch phải";
+      case SIGN.RIGHT:
+        return "Rẽ phải";
+      case SIGN.SHARP_RIGHT:
+        return "Rẽ gắt phải";
+      case SIGN.KEEP_RIGHT:
+        return "Đi về bên phải";
+      case SIGN.ROUNDABOUT:
+        return "Vào vòng xuyến";
+      case SIGN.VIA:
+        return "Điểm dừng";
+      case SIGN.FINISH:
+        return "Đến nơi";
+      default:
+        return "Đi tiếp";
+    }
+  }
+  function formatDistance(m) {
+    if (m >= 1e3) {
+      var km = m / 1e3;
+      return (km >= 10 ? Math.round(km) : Math.round(km * 10) / 10).toString().replace(".", ",") + " km";
+    }
+    if (m >= 100) return Math.round(m / 50) * 50 + " m";
+    return Math.round(m / 10) * 10 + " m";
+  }
+  function formatDuration(sec) {
+    var min = Math.max(1, Math.round(sec / 60));
+    if (min < 60) return min + " phút";
+    var h = Math.floor(min / 60), r = min % 60;
+    return h + " giờ" + (r ? " " + r + " phút" : "");
+  }
+
+  // simulator/src/mock-city.js
+  var ORIGIN = { lat: 21.0105, lon: 105.8005 };
+  var COLS = [0, 430, 820, 1230, 1640];
+  var ROWS = [0, 390, 770, 1160, 1540];
+  var VERTICAL = [["Đường Láng", 0], ["Pháo Đài Láng", 2], ["Nguyễn Chí Thanh", 0], ["Nguyên Hồng", 1], ["Láng Hạ", 0]];
+  var HORIZONTAL = [["Thái Thịnh", 1], ["Huỳnh Thúc Kháng", 0], ["Chùa Láng", 1], ["Đê La Thành", 0], ["Cầu Giấy", 0]];
+  var SPEED = { motorcycle: [38, 30, 18], car: [42, 28, 6] };
+  function createMockCity() {
+    var nodes = [], edges = [], adj = [];
+    var proj = makeProjector(ORIGIN.lat, ORIGIN.lon);
+    function id(c2, r2) {
+      return r2 * 5 + c2;
+    }
+    function addEdge(a, b, road) {
+      edges.push({ a, b, name: road[0], cls: road[1], len: dist(nodes[a].x, nodes[a].y, nodes[b].x, nodes[b].y) });
+    }
+    function split(a, b, t) {
+      for (var i2 = 0; i2 < edges.length; i2++) {
+        var e = edges[i2];
+        if (e.a === a && e.b === b || e.a === b && e.b === a) {
+          var n = nodes.length;
+          nodes.push({ x: nodes[a].x + t * (nodes[b].x - nodes[a].x), y: nodes[a].y + t * (nodes[b].y - nodes[a].y) });
+          edges.splice(i2, 1);
+          addEdge(a, n, [e.name, e.cls]);
+          addEdge(n, b, [e.name, e.cls]);
+          return n;
+        }
+      }
+      return -1;
+    }
+    var r, c;
+    for (r = 0; r < 5; r++) {
+      for (c = 0; c < 5; c++) {
+        nodes.push({
+          x: COLS[c] + ((c * 37 + r * 61) % 7 - 3) * 14 + (c === 0 ? 70 * Math.sin(r * 0.9) : 0),
+          y: ROWS[r] + ((c * 53 + r * 29) % 7 - 3) * 12
+        });
+      }
+    }
+    for (c = 0; c < 5; c++) for (r = 0; r < 4; r++) if (!(c === 1 && r === 3)) addEdge(id(c, r), id(c, r + 1), VERTICAL[c]);
+    for (r = 0; r < 5; r++) for (c = 0; c < 4; c++) if (!(r === 0 && c === 3)) addEdge(id(c, r), id(c + 1, r), HORIZONTAL[r]);
+    var m1 = split(id(1, 1), id(2, 1), 0.5), m2 = split(id(1, 2), id(2, 2), 0.45);
+    addEdge(m1, m2, ["Ngõ 9 Huỳnh Thúc Kháng", 2]);
+    var m3 = split(id(3, 2), id(3, 3), 0.5), m4 = split(id(4, 2), id(4, 3), 0.55);
+    addEdge(m3, m4, ["Ngõ 29 Láng Hạ", 2]);
+    var m5 = split(id(0, 2), id(0, 3), 0.5), m6 = split(id(1, 2), id(1, 3), 0.5);
+    addEdge(m5, m6, ["Ngõ 1194 Đường Láng", 2]);
+    for (var i = 0; i < nodes.length; i++) adj.push([]);
+    for (i = 0; i < edges.length; i++) {
+      adj[edges[i].a].push({ to: edges[i].b, e: edges[i] });
+      adj[edges[i].b].push({ to: edges[i].a, e: edges[i] });
+    }
+    var places = [
+      { id: "home", name: "Nhà riêng", address: "Ngõ 1194 Đường Láng", node: m6, kind: "home" },
+      { id: "work", name: "Cơ quan", address: "Láng Hạ, giao Cầu Giấy", node: id(4, 4), kind: "work" },
+      { id: "p1", name: "Chùa Láng", address: "Chùa Láng, giao Pháo Đài Láng", node: id(1, 2) },
+      { id: "p2", name: "Cây xăng Thái Thịnh", address: "Thái Thịnh, giao Nguyễn Chí Thanh", node: id(2, 0) },
+      { id: "p3", name: "Rạp chiếu phim Láng Hạ", address: "Láng Hạ, giao Ngõ 29", node: m4 },
+      { id: "p4", name: "Chợ Nguyên Hồng", address: "Nguyên Hồng, giao Đê La Thành", node: id(3, 3) },
+      { id: "p5", name: "Bến xe buýt Cầu Giấy", address: "Cầu Giấy, giao Đường Láng", node: id(0, 4) }
+    ];
+    for (i = 0; i < places.length; i++) {
+      places[i].x = nodes[places[i].node].x;
+      places[i].y = nodes[places[i].node].y;
+    }
+    function fold(s) {
+      return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    }
+    function shortest(from, to, vehicle, banNode) {
+      var n = nodes.length, d = [], prev = [], done = [], k;
+      for (k = 0; k < n; k++) {
+        d.push(Infinity);
+        prev.push(-1);
+        done.push(false);
+      }
+      d[from] = 0;
+      for (; ; ) {
+        var u = -1;
+        for (k = 0; k < n; k++) if (!done[k] && (u < 0 || d[k] < d[u])) u = k;
+        if (u < 0 || d[u] === Infinity || u === to) break;
+        done[u] = true;
+        for (k = 0; k < adj[u].length; k++) {
+          var l = adj[u][k];
+          if (u === from && l.to === banNode) continue;
+          var w = l.e.len / (SPEED[vehicle][l.e.cls] / 3.6);
+          if (d[u] + w < d[l.to]) {
+            d[l.to] = d[u] + w;
+            prev[l.to] = u;
+          }
+        }
+      }
+      if (d[to] === Infinity) return null;
+      var path = [to];
+      while (path[0] !== from) path.unshift(prev[path[0]]);
+      return path;
+    }
+    function edgeBetween(a, b) {
+      for (var k = 0; k < adj[a].length; k++) if (adj[a][k].to === b) return adj[a][k].e;
+      return null;
+    }
+    var routeCounter = 0;
+    return {
+      origin: ORIGIN,
+      projector: proj,
+      nodes,
+      edges,
+      places,
+      startNode: id(0, 0),
+      bounds: { x0: -120, y0: -120, x1: 1760, y1: 1660 },
+      neighbors: function(node) {
+        return adj[node];
+      },
+      // Tìm kiếm theo tên và địa chỉ, không phân biệt dấu; ưu tiên kết quả gần vị trí hiện tại.
+      search: function(query, near) {
+        var q = fold(query.trim()), out = [];
+        for (var k = 0; k < places.length; k++) {
+          var p = places[k];
+          if (!q || fold(p.name).indexOf(q) >= 0 || fold(p.address).indexOf(q) >= 0) {
+            out.push({ place: p, distance: dist(near.x, near.y, p.x, p.y) });
+          }
+        }
+        out.sort(function(a, b) {
+          return a.distance - b.distance;
+        });
+        return out;
+      },
+      // Điểm chọn trực tiếp trên bản đồ: lấy nút giao gần nhất.
+      placeAt: function(x, y) {
+        var best = 0;
+        for (var k = 1; k < nodes.length; k++) {
+          if (dist(x, y, nodes[k].x, nodes[k].y) < dist(x, y, nodes[best].x, nodes[best].y)) best = k;
+        }
+        return { id: "pin" + best, name: "Điểm đã chọn", address: adj[best][0].e.name, node: best, x: nodes[best].x, y: nodes[best].y };
+      },
+      // from: {node} hoặc {x, y, viaNode, fromNode, name, cls} khi đang ở giữa một đoạn đường và hướng về viaNode.
+      route: function(from, place, vehicle) {
+        var start2 = from.viaNode !== void 0 ? from.viaNode : from.node;
+        var path = shortest(start2, place.node, vehicle, from.fromNode);
+        if (!path) path = shortest(start2, place.node, vehicle, void 0);
+        if (!path) return null;
+        var pts = [], nodeIds = [], names = [], cls = [], time = 0, k;
+        if (from.viaNode !== void 0) {
+          pts.push([from.x, from.y]);
+          nodeIds.push(-1);
+          names.push(from.name);
+          cls.push(from.cls);
+          time += dist(from.x, from.y, nodes[start2].x, nodes[start2].y) / (SPEED[vehicle][from.cls] / 3.6);
+        }
+        for (k = 0; k < path.length; k++) {
+          pts.push([nodes[path[k]].x, nodes[path[k]].y]);
+          nodeIds.push(path[k]);
+          if (k > 0) {
+            var e = edgeBetween(path[k - 1], path[k]);
+            names.push(e.name);
+            cls.push(e.cls);
+            time += e.len / (SPEED[vehicle][e.cls] / 3.6);
+          }
+        }
+        if (pts.length < 2) return null;
+        var route = buildRoute("r" + (++routeCounter).toString(36), pts, maneuversFromGeometry(pts, names), time * 1.15);
+        route.nodeIds = nodeIds;
+        route.names = names;
+        route.cls = cls;
+        route.vehicle = vehicle;
+        return route;
+      },
+      speedOf: function(cls, vehicle) {
+        return SPEED[vehicle][cls] / 3.6;
+      },
+      // Các đoạn đường nằm trong ô (tx, ty), đã cắt theo biên ô.
+      roadsInTile: function(tx, ty, size) {
+        var x0 = tx * size, y0 = ty * size, out = [];
+        for (var k = 0; k < edges.length; k++) {
+          var e = edges[k], a = nodes[e.a], b = nodes[e.b];
+          var s = clipSegment(a.x, a.y, b.x, b.y, x0, y0, x0 + size, y0 + size);
+          if (s && (s[0] !== s[2] || s[1] !== s[3])) out.push({ cls: e.cls, name: e.name, pts: [[s[0], s[1]], [s[2], s[3]]] });
+        }
+        return out;
+      }
+    };
+  }
+
+  // shared/watch-state.js
+  var SCREEN = {
+    DISCONNECTED: "DISCONNECTED",
+    // Chưa kết nối điện thoại
+    IDLE: "IDLE",
+    // Chờ bắt đầu hành trình
+    LOCATING: "LOCATING",
+    // Đang định vị GPS
+    NAVIGATING: "NAVIGATING",
+    // Đang dẫn đường
+    RECALCULATING: "RECALCULATING",
+    // Đang tính lại tuyến đường
+    LINK_LOST: "LINK_LOST",
+    // Mất kết nối khi đang dẫn đường
+    ARRIVED: "ARRIVED",
+    // Đã đến điểm đích
+    ENDED: "ENDED"
+    // Kết thúc hành trình
+  };
+  var LINK_TIMEOUT_MS = 5e3;
+  var MAX_TILES = 16;
+  function createWatchState() {
+    var s = {
+      screen: SCREEN.DISCONNECTED,
+      routeId: null,
+      lastSeq: -1,
+      lastRxAt: 0,
+      tileSize: 400,
+      vehicle: "motorcycle",
+      destination: "",
+      route: null,
+      // {pts, maneuvers:[{idx,sign,street}], total, time}
+      tiles: {},
+      // 'tx,ty' → {tx, ty, ways:[{cls, name, pts}], at}
+      tileCount: 0,
+      loc: null,
+      // {x, y, bearing, speedKmh, gps, along, at}
+      prevLoc: null,
+      man: null,
+      // {sign, street, distance}
+      remainingDistance: 0,
+      remainingTime: 0,
+      lastTileReqAt: -1e9,
+      dropped: 0,
+      // số bản tin bị loại do sai tuyến hoặc sai thứ tự
+      vibrate: null
+      // 'TURN' | 'OFF_ROUTE' | 'ARRIVED' – lớp giao diện đọc rồi xóa
+    };
+    function resetRoute(routeId) {
+      s.routeId = routeId;
+      s.lastSeq = -1;
+      s.route = null;
+      s.tiles = {};
+      s.tileCount = 0;
+      s.loc = null;
+      s.prevLoc = null;
+      s.man = null;
+    }
+    function evictTiles() {
+      var cx = s.loc ? s.loc.x : 0, cy = s.loc ? s.loc.y : 0;
+      while (s.tileCount > MAX_TILES) {
+        var far = null, farD = -1, key;
+        for (key in s.tiles) {
+          var t = s.tiles[key];
+          var dx = (t.tx + 0.5) * s.tileSize - cx, dy = (t.ty + 0.5) * s.tileSize - cy;
+          var d = dx * dx + dy * dy;
+          if (d > farD) {
+            farD = d;
+            far = key;
+          }
+        }
+        delete s.tiles[far];
+        s.tileCount--;
+      }
+    }
+    s.apply = function(m, nowMs) {
+      var out = [];
+      s.lastRxAt = nowMs;
+      if (s.screen === SCREEN.LINK_LOST || s.screen === SCREEN.DISCONNECTED) {
+        s.screen = s.routeId && s.route ? SCREEN.NAVIGATING : SCREEN.IDLE;
+      }
+      switch (m.t) {
+        case T.CONNECTION_STATUS:
+          if (m.gps === 0 && s.routeId) s.screen = SCREEN.LOCATING;
+          return out;
+        case T.NAVIGATION_START:
+          resetRoute(m.r);
+          s.tileSize = m.z || 400;
+          s.vehicle = m.vh || "motorcycle";
+          s.destination = m.dn || "";
+          s.screen = SCREEN.LOCATING;
+          return out;
+        case T.ROUTE_RECALCULATION:
+          s.routeId = m.r;
+          s.lastSeq = -1;
+          s.route = null;
+          s.man = null;
+          s.screen = SCREEN.RECALCULATING;
+          s.vibrate = "OFF_ROUTE";
+          return out;
+        case T.NAVIGATION_STOP:
+          resetRoute(null);
+          s.screen = SCREEN.ENDED;
+          return out;
+      }
+      if (m.r !== s.routeId) {
+        s.dropped++;
+        if (m.t === T.LOCATION_UPDATE) out.push({ t: T.SYNC_REQUEST, r: m.r });
+        return out;
+      }
+      switch (m.t) {
+        case T.ROUTE_DATA:
+          var names = m.n || [], mans = [];
+          for (var i = 0; i < m.m.length; i++) {
+            mans.push({ idx: m.m[i][0], sign: m.m[i][1], street: names[m.m[i][2]] || "" });
+          }
+          s.route = { pts: unpackPoints(m.p), maneuvers: mans, total: m.td, time: m.tt };
+          if (s.screen === SCREEN.RECALCULATING) s.screen = s.loc ? SCREEN.NAVIGATING : SCREEN.LOCATING;
+          break;
+        case T.MAP_DATA:
+          var key = m.tx + "," + m.ty, ways = [];
+          for (var w = 0; w < m.w.length; w++) {
+            var raw = m.w[w];
+            var pts = unpackPoints(raw.slice(2));
+            for (var k = 0; k < pts.length; k++) {
+              pts[k][0] += m.tx * m.z;
+              pts[k][1] += m.ty * m.z;
+            }
+            ways.push({ cls: raw[0], name: (m.n || [])[raw[1]] || "", pts });
+          }
+          if (!s.tiles[key]) s.tileCount++;
+          s.tiles[key] = { tx: m.tx, ty: m.ty, ways, at: nowMs };
+          evictTiles();
+          break;
+        case T.LOCATION_UPDATE:
+          if (m.s <= s.lastSeq) {
+            s.dropped++;
+            break;
+          }
+          s.lastSeq = m.s;
+          if (m.g === 0) {
+            s.screen = SCREEN.LOCATING;
+            break;
+          }
+          s.prevLoc = s.loc;
+          s.loc = { x: m.x, y: m.y, bearing: m.b, speedKmh: m.k, along: m.a, off: m.o === 1, at: nowMs };
+          if (s.man) s.man.distance = m.d;
+          s.remainingDistance = m.rd;
+          s.remainingTime = m.rt;
+          if (!s.route) {
+            out.push({ t: T.SYNC_REQUEST, r: s.routeId });
+            break;
+          }
+          if (s.screen === SCREEN.LOCATING) s.screen = SCREEN.NAVIGATING;
+          var here = s.missingTiles(0);
+          if (here.length && nowMs - s.lastTileReqAt >= 2e3) {
+            s.lastTileReqAt = nowMs;
+            out.push({ t: T.SYNC_REQUEST, r: s.routeId, tl: here });
+          }
+          break;
+        case T.MANEUVER_UPDATE:
+          s.man = { sign: m.sg, street: m.st || "", distance: m.d };
+          if (m.al) s.vibrate = "TURN";
+          break;
+        case T.ARRIVAL:
+          s.screen = SCREEN.ARRIVED;
+          s.vibrate = "ARRIVED";
+          break;
+      }
+      return out;
+    };
+    s.tick = function(nowMs) {
+      var active = s.screen === SCREEN.NAVIGATING || s.screen === SCREEN.LOCATING || s.screen === SCREEN.RECALCULATING;
+      if (active && nowMs - s.lastRxAt > LINK_TIMEOUT_MS) s.screen = SCREEN.LINK_LOST;
+    };
+    s.missingTiles = function(radius) {
+      var out = [];
+      if (!s.loc) return out;
+      var cx = Math.floor(s.loc.x / s.tileSize), cy = Math.floor(s.loc.y / s.tileSize);
+      for (var dx = -radius; dx <= radius; dx++) {
+        for (var dy = -radius; dy <= radius; dy++) {
+          if (!s.tiles[cx + dx + "," + (cy + dy)]) out.push([cx + dx, cy + dy]);
+        }
+      }
+      return out;
+    };
+    return s;
+  }
+
+  // shared/watch-renderer.js
+  var WATCH_THEME = {
+    bg: "#16181c",
+    minor: "#33373e",
+    secondary: "#4a4f58",
+    main: "#727985",
+    route: "#2b8cff",
+    routeDone: "#1c3a63",
+    turn: "#ffffff",
+    marker: "#2b8cff",
+    markerEdge: "#ffffff",
+    label: "#aeb4bd",
+    labelBg: "#16181c"
+  };
+  var ROAD_STYLE = [
+    { color: "main", width: 9 },
+    // 0: trục chính
+    { color: "secondary", width: 6 },
+    // 1: đường nhánh
+    { color: "minor", width: 3 }
+    // 2: ngõ, đường nhỏ
+  ];
+  var RAD = Math.PI / 180;
+  function makeView(x, y, heading, scale, cx, cy) {
+    var h = heading * RAD;
+    return { x, y, cos: Math.cos(h), sin: Math.sin(h), scale, cx, cy };
+  }
+  function sx(v, wx, wy) {
+    return v.cx + ((wx - v.x) * v.cos - (wy - v.y) * v.sin) * v.scale;
+  }
+  function sy(v, wx, wy) {
+    return v.cy - ((wx - v.x) * v.sin + (wy - v.y) * v.cos) * v.scale;
+  }
+  function strokePolyline(ctx, v, pts, W, H, margin) {
+    var drawing = false, px = 0, py = 0, pOut = 0, count = 0;
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) {
+      var x = sx(v, pts[i][0], pts[i][1]), y = sy(v, pts[i][0], pts[i][1]);
+      var out = (x < -margin ? 1 : x > W + margin ? 2 : 0) | (y < -margin ? 4 : y > H + margin ? 8 : 0);
+      if (i > 0) {
+        if (out & pOut) {
+          drawing = false;
+        } else {
+          if (!drawing) {
+            ctx.moveTo(px, py);
+            drawing = true;
+          }
+          ctx.lineTo(x, y);
+          count++;
+        }
+      }
+      px = x;
+      py = y;
+      pOut = out;
+    }
+    if (count) ctx.stroke();
+    return count;
+  }
+  function ensureCum(route) {
+    if (route.cum) return;
+    route.cum = [0];
+    for (var i = 1; i < route.pts.length; i++) {
+      route.cum.push(route.cum[i - 1] + dist(route.pts[i - 1][0], route.pts[i - 1][1], route.pts[i][0], route.pts[i][1]));
+    }
+  }
+  function pointAt(route, along) {
+    ensureCum(route);
+    var c = route.cum, n = c.length;
+    if (along <= 0) return [route.pts[0][0], route.pts[0][1], 0];
+    if (along >= c[n - 1]) return [route.pts[n - 1][0], route.pts[n - 1][1], n - 2];
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      var mid = lo + hi >> 1;
+      if (c[mid] <= along) lo = mid;
+      else hi = mid;
+    }
+    var t = (along - c[lo]) / (c[hi] - c[lo]);
+    var a = route.pts[lo], b = route.pts[hi];
+    return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), lo];
+  }
+  function slice(route, from, to) {
+    var a = pointAt(route, from), b = pointAt(route, to), out = [[a[0], a[1]]];
+    for (var i = a[2] + 1; i <= b[2]; i++) out.push(route.pts[i]);
+    out.push([b[0], b[1]]);
+    return out;
+  }
+  function drawWatchMap(ctx, state, opts) {
+    var W = opts.W, H = opts.H, th = opts.theme || WATCH_THEME, caps = opts.caps || {};
+    var v = makeView(opts.x, opts.y, opts.heading, opts.scale, opts.cx, opts.cy);
+    var segs = 0, key, i, w;
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(0, 0, W, H);
+    for (var cls = 2; cls >= 0; cls--) {
+      ctx.strokeStyle = th[ROAD_STYLE[cls].color];
+      ctx.lineWidth = Math.max(1, ROAD_STYLE[cls].width * Math.sqrt(opts.scale));
+      for (key in state.tiles) {
+        var ways = state.tiles[key].ways;
+        for (i = 0; i < ways.length; i++) {
+          if (ways[i].cls === cls) segs += strokePolyline(ctx, v, ways[i].pts, W, H, 12);
+        }
+      }
+    }
+    var route = state.route;
+    if (route && route.pts.length > 1) {
+      ensureCum(route);
+      var along = Math.max(0, Math.min(opts.along || 0, route.cum[route.cum.length - 1]));
+      var total = route.cum[route.cum.length - 1];
+      ctx.lineWidth = Math.max(5, 9 * Math.sqrt(opts.scale));
+      if (along > 1) {
+        ctx.strokeStyle = th.routeDone;
+        segs += strokePolyline(ctx, v, slice(route, Math.max(0, along - 600), along), W, H, 12);
+      }
+      ctx.strokeStyle = th.route;
+      segs += strokePolyline(ctx, v, slice(route, along, Math.min(total, along + 1500)), W, H, 12);
+      var man = nextManeuver(route, along);
+      if (man && man.sign !== SIGN.FINISH && man.sign !== SIGN.CONTINUE) {
+        var at = route.cum[man.idx];
+        var arm = 28 / opts.scale;
+        var arrow = slice(route, Math.max(along, at - arm), Math.min(total, at + arm));
+        ctx.strokeStyle = th.turn;
+        ctx.lineWidth = 4;
+        segs += strokePolyline(ctx, v, arrow, W, H, 12);
+        var n = arrow.length;
+        if (n > 1) arrowHead(ctx, v, arrow[n - 2], arrow[n - 1], th.turn);
+      }
+      var end = route.pts[route.pts.length - 1];
+      var ex = sx(v, end[0], end[1]), ey = sy(v, end[0], end[1]);
+      if (ex > -10 && ex < W + 10 && ey > -10 && ey < H + 10) {
+        ctx.strokeStyle = th.markerEdge;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 8, 0, 6.2832);
+        ctx.stroke();
+      }
+    }
+    if (caps.text && opts.labels !== false) drawLabels(ctx, v, state, W, H, th, opts);
+    drawMarker(ctx, opts.cx, opts.cy, th, caps);
+    return segs;
+  }
+  function nextManeuver(route, along) {
+    ensureCum(route);
+    for (var i = 0; i < route.maneuvers.length; i++) {
+      if (route.cum[route.maneuvers[i].idx] > along + 5) return route.maneuvers[i];
+    }
+    return route.maneuvers[route.maneuvers.length - 1] || null;
+  }
+  function arrowHead(ctx, v, a, b, color) {
+    var x1 = sx(v, a[0], a[1]), y1 = sy(v, a[0], a[1]);
+    var x2 = sx(v, b[0], b[1]), y2 = sy(v, b[0], b[1]);
+    var dx = x2 - x1, dy = y2 - y1, l = Math.sqrt(dx * dx + dy * dy);
+    if (l < 0.5) return;
+    dx /= l;
+    dy /= l;
+    var s = 10;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x2 - dx * s - dy * s * 0.8, y2 - dy * s + dx * s * 0.8);
+    ctx.lineTo(x2 + dx * 3, y2 + dy * 3);
+    ctx.lineTo(x2 - dx * s + dy * s * 0.8, y2 - dy * s - dx * s * 0.8);
+    ctx.stroke();
+  }
+  function drawMarker(ctx, cx, cy, th, caps) {
+    var p = [[0, -17], [13, 14], [0, 7], [-13, 14]];
+    function path() {
+      ctx.beginPath();
+      ctx.moveTo(cx + p[0][0], cy + p[0][1]);
+      for (var i = 1; i < p.length; i++) ctx.lineTo(cx + p[i][0], cy + p[i][1]);
+      ctx.closePath();
+    }
+    if (caps.fill) {
+      ctx.fillStyle = th.marker;
+      path();
+      ctx.fill();
+      ctx.strokeStyle = th.markerEdge;
+      ctx.lineWidth = 3;
+      path();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = th.markerEdge;
+      ctx.lineWidth = 9;
+      path();
+      ctx.stroke();
+      ctx.strokeStyle = th.marker;
+      ctx.lineWidth = 4;
+      path();
+      ctx.stroke();
+    }
+  }
+  function drawLabels(ctx, v, state, W, H, th, opts) {
+    var best = {}, key, i, k;
+    var top = opts.labelTop || 60, bottom = opts.labelBottom || H - 170;
+    for (key in state.tiles) {
+      var ways = state.tiles[key].ways;
+      for (i = 0; i < ways.length; i++) {
+        var w = ways[i];
+        if (w.cls > 1 || !w.name) continue;
+        for (k = 1; k < w.pts.length; k++) {
+          var x1 = sx(v, w.pts[k - 1][0], w.pts[k - 1][1]), y1 = sy(v, w.pts[k - 1][0], w.pts[k - 1][1]);
+          var x2 = sx(v, w.pts[k][0], w.pts[k][1]), y2 = sy(v, w.pts[k][0], w.pts[k][1]);
+          var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          if (mx < 70 || mx > W - 70 || my < top || my > bottom) continue;
+          if (Math.abs(mx - opts.cx) < 60 && Math.abs(my - opts.cy) < 40) continue;
+          var len = Math.abs(x2 - x1) + Math.abs(y2 - y1) - w.cls * 80;
+          if (!best[w.name] || len > best[w.name].len) best[w.name] = { len, x: mx, y: my, name: w.name };
+        }
+      }
+    }
+    var list = [];
+    for (key in best) list.push(best[key]);
+    list.sort(function(a, b) {
+      return b.len - a.len;
+    });
+    var placed = [];
+    ctx.font = "18px sans-serif";
+    ctx.textAlign = "center";
+    for (i = 0; i < list.length && placed.length < 3; i++) {
+      var c = list[i], clash = false;
+      for (k = 0; k < placed.length; k++) {
+        if (Math.abs(placed[k].y - c.y) < 26 && Math.abs(placed[k].x - c.x) < 150) clash = true;
+      }
+      if (clash) continue;
+      var tw = c.name.length * 9 + 12;
+      ctx.fillStyle = th.labelBg;
+      ctx.fillRect(c.x - tw / 2, c.y - 12, tw, 24);
+      ctx.fillStyle = th.label;
+      ctx.fillText(c.name, c.x, c.y + 6);
+      placed.push(c);
+    }
+  }
+  function autoScale(distanceToTurn, base, near) {
+    if (distanceToTurn === null || distanceToTurn === void 0) return base;
+    if (distanceToTurn >= 250) return base;
+    if (distanceToTurn <= 60) return near;
+    return near + (base - near) * (distanceToTurn - 60) / 190;
+  }
+
+  // shared/phone-sync.js
+  function createPhoneSync(cfg) {
+    var size = cfg.tileSize || 400;
+    var maxTiles = cfg.maxTiles || 16;
+    var seq = 0, xfer = 0, route = null, meta = null;
+    var sent = {}, sentCount = 0, lastX = 0, lastY = 0, lastMan = -1, alerted = false, lastSyncAt = -1e9, lastRes = null;
+    function push(msg) {
+      var frames = encodeMessage(msg, (xfer++ % 1296).toString(36), cfg.maxFrame);
+      for (var i = 0; i < frames.length; i++) cfg.send(frames[i], msg.t, i === 0 ? frames.length : 0);
+    }
+    function nameIndex(table, name) {
+      var i = table.indexOf(name);
+      if (i < 0) {
+        table.push(name);
+        i = table.length - 1;
+      }
+      return i;
+    }
+    function sendStart() {
+      push({
+        t: T.NAVIGATION_START,
+        r: route.id,
+        la: Math.round(cfg.origin.lat * 1e6),
+        lo: Math.round(cfg.origin.lon * 1e6),
+        z: size,
+        vh: meta.vehicle,
+        dn: meta.destination
+      });
+    }
+    function sendRoute() {
+      var names = [], m = [];
+      for (var i = 0; i < route.maneuvers.length; i++) {
+        var mv = route.maneuvers[i];
+        m.push([mv.idx, mv.sign, nameIndex(names, mv.street)]);
+      }
+      push({
+        t: T.ROUTE_DATA,
+        r: route.id,
+        p: packPoints(route.pts),
+        m,
+        n: names,
+        td: Math.round(route.total),
+        tt: Math.round(route.time)
+      });
+      lastMan = -1;
+      alerted = false;
+    }
+    function sendTile(tx, ty) {
+      var ways = cfg.getTile(tx, ty, size), names = [], w = [];
+      for (var i = 0; i < ways.length; i++) {
+        var rel = [];
+        for (var k = 0; k < ways[i].pts.length; k++) {
+          rel.push([ways[i].pts[k][0] - tx * size, ways[i].pts[k][1] - ty * size]);
+        }
+        w.push([ways[i].cls, nameIndex(names, ways[i].name)].concat(packPoints(rel)));
+      }
+      push({ t: T.MAP_DATA, r: route.id, tx, ty, z: size, n: names, w });
+      var key = tx + "," + ty;
+      if (!sent[key]) sentCount++;
+      sent[key] = [tx, ty];
+      while (sentCount > maxTiles) {
+        var far = null, farD = -1, k2;
+        for (k2 in sent) {
+          var dx = (sent[k2][0] + 0.5) * size - lastX, dy = (sent[k2][1] + 0.5) * size - lastY;
+          var d = dx * dx + dy * dy;
+          if (d > farD) {
+            farD = d;
+            far = k2;
+          }
+        }
+        delete sent[far];
+        sentCount--;
+      }
+    }
+    function ensureTiles(x, y, along, budget) {
+      var want = [], i, dx, dy;
+      var cx = Math.floor(x / size), cy = Math.floor(y / size);
+      want.push([cx, cy]);
+      for (i = 1; i <= 3; i++) {
+        var p = pointAt(route, along + i * 300);
+        want.push([Math.floor(p[0] / size), Math.floor(p[1] / size)]);
+      }
+      for (dx = -1; dx <= 1; dx++) for (dy = -1; dy <= 1; dy++) if (dx || dy) want.push([cx + dx, cy + dy]);
+      for (i = 0; i < want.length && budget > 0; i++) {
+        if (!sent[want[i][0] + "," + want[i][1]]) {
+          sendTile(want[i][0], want[i][1]);
+          budget--;
+        }
+      }
+    }
+    var api = {
+      // Bắt đầu hành trình hoặc nhận tuyến mới sau khi tính lại.
+      setRoute: function(newRoute, newMeta, isRecalculation) {
+        route = newRoute;
+        if (newMeta) meta = newMeta;
+        seq = 0;
+        if (!isRecalculation) {
+          sent = {};
+          sentCount = 0;
+          lastX = route.pts[0][0];
+          lastY = route.pts[0][1];
+          sendStart();
+        }
+        sendRoute();
+        ensureTiles(route.pts[0][0], route.pts[0][1], 0, 9);
+      },
+      // res: kết quả của RouteTracker.update; fix: {speed (m/s), bearing}
+      location: function(res, fix) {
+        if (!route) return;
+        lastRes = res;
+        lastX = Math.round(res.x);
+        lastY = Math.round(res.y);
+        var off = res.distanceFromRoute > 20;
+        var msg = {
+          t: T.LOCATION_UPDATE,
+          r: route.id,
+          s: ++seq,
+          x: Math.round(off ? fix.x : res.x),
+          y: Math.round(off ? fix.y : res.y),
+          b: Math.round(off || fix.speed < 1.5 ? fix.bearing : res.routeBearing),
+          k: Math.round(fix.speed * 3.6),
+          a: Math.round(res.along),
+          d: Math.round(res.distanceToTurn),
+          rd: Math.round(res.remainingDistance),
+          rt: res.remainingTime,
+          g: 1
+        };
+        if (off) msg.o = 1;
+        if (res.maneuverIndex !== lastMan) {
+          lastMan = res.maneuverIndex;
+          alerted = false;
+          push({
+            t: T.MANEUVER_UPDATE,
+            r: route.id,
+            sg: res.maneuver.sign,
+            st: res.maneuver.street,
+            d: Math.round(res.distanceToTurn),
+            al: 0
+          });
+        }
+        if (!alerted && res.distanceToTurn < 150 && res.maneuver.sign !== SIGN.CONTINUE) {
+          alerted = true;
+          push({
+            t: T.MANEUVER_UPDATE,
+            r: route.id,
+            sg: res.maneuver.sign,
+            st: res.maneuver.street,
+            d: Math.round(res.distanceToTurn),
+            al: 1
+          });
+        }
+        push(msg);
+        ensureTiles(res.x, res.y, res.along, 2);
+      },
+      gpsLost: function() {
+        push({ t: T.CONNECTION_STATUS, gps: 0 });
+      },
+      recalculating: function(newRouteId) {
+        route = null;
+        push({ t: T.ROUTE_RECALCULATION, r: newRouteId });
+      },
+      arrive: function() {
+        if (route) push({ t: T.ARRIVAL, r: route.id });
+      },
+      stop: function() {
+        push({ t: T.NAVIGATION_STOP });
+        route = null;
+      },
+      // Gửi lại toàn bộ trạng thái: sau khi kết nối lại hoặc khi đồng hồ yêu cầu. Chống gọi dồn trong 3 s.
+      resync: function(nowMs) {
+        if (!route || nowMs - lastSyncAt < 3e3) return false;
+        lastSyncAt = nowMs;
+        sent = {};
+        sentCount = 0;
+        sendStart();
+        sendRoute();
+        var x = lastRes ? lastRes.x : route.pts[0][0], y = lastRes ? lastRes.y : route.pts[0][1];
+        ensureTiles(x, y, lastRes ? lastRes.along : 0, 9);
+        return true;
+      },
+      onWatchMessage: function(m, nowMs) {
+        if (m.t === T.SYNC_REQUEST && m.tl && route && m.r === route.id) {
+          for (var i = 0; i < m.tl.length && i < 9; i++) sendTile(m.tl[i][0], m.tl[i][1]);
+        } else if (m.t === T.SYNC_REQUEST) api.resync(nowMs);
+        else if (m.t === T.COMMAND && cfg.onCommand) cfg.onCommand(m.c);
+      }
+    };
+    return api;
+  }
+
+  // simulator/src/main.js
+  var $ = (id) => document.getElementById(id);
+  var city = createMockCity();
+  var LINK = { latency: 0.18, bytesPerSec: 3e3, maxFrame: 900 };
+  var WATCH = { W: 408, H: 480, cx: 204, cy: 248, fps: 5, baseScale: 0.8, nearScale: 1.7 };
+  var START_CLOCK = 8 * 3600 + 5 * 60;
+  var TYPE_NAME = {
+    CS: "CONNECTION_STATUS",
+    NS: "NAVIGATION_START",
+    RD: "ROUTE_DATA",
+    MD: "MAP_DATA",
+    LU: "LOCATION_UPDATE",
+    MU: "MANEUVER_UPDATE",
+    RR: "ROUTE_RECALCULATION",
+    NX: "NAVIGATION_STOP",
+    AR: "ARRIVAL",
+    SQ: "SYNC_REQUEST",
+    CM: "COMMAND"
+  };
+  var sim = { t: 0, running: false, mult: 1, gpsLost: false, btLost: false, wrongTurn: false, nextFix: 0 };
+  var start = city.nodes[city.startNode];
+  var truth = {
+    x: start.x,
+    y: start.y,
+    bearing: 20,
+    speed: 0,
+    plan: null,
+    nodeIds: [],
+    cls: [],
+    names: [],
+    seg: 0,
+    lastNode: city.startNode,
+    off: false
+  };
+  var phone = {
+    screen: "home",
+    theme: "light",
+    vehicle: "motorcycle",
+    dest: null,
+    preview: null,
+    route: null,
+    tracker: null,
+    res: null,
+    resAt: 0,
+    fix: null,
+    gpsOk: true,
+    muted: true,
+    recalcAt: null,
+    pendingId: null,
+    caption: "",
+    captionUntil: 0,
+    recents: [],
+    pan: { x: 0, y: 0 },
+    lastMan: -1,
+    alerted: false
+  };
+  var link = { down: [], up: [], nextFree: 0, frames: 0, bytes: 0, dropped: 0, lat: [], win: [], log: [], resyncAt: null };
+  var watch = {
+    state: createWatchState(),
+    asm: createAssembler(),
+    mode: "map",
+    heading: 20,
+    scale: WATCH.baseScale,
+    lastDraw: 0,
+    segs: 0,
+    buzzUntil: 0
+  };
+  var routeSeq = 0;
+  function logEntry(dir, type, frames) {
+    const e = { t: sim.t, dir, type, frames, bytes: 0, lost: false };
+    link.log.unshift(e);
+    if (link.log.length > 7) link.log.pop();
+    return e;
+  }
+  function sendDown(frame2, type, nframes) {
+    let e = link.log[0];
+    if (nframes > 0 || !e) e = logEntry("↓", type, nframes);
+    e.bytes += frame2.length;
+    if (sim.btLost) {
+      link.dropped++;
+      e.lost = true;
+      return;
+    }
+    const startAt = Math.max(sim.t, link.nextFree);
+    link.nextFree = startAt + frame2.length / LINK.bytesPerSec;
+    link.down.push({ at: link.nextFree + LINK.latency, frame: frame2, sentAt: sim.t });
+    link.frames++;
+    link.bytes += frame2.length;
+    link.win.push([sim.t, frame2.length]);
+  }
+  function sendUp(msg) {
+    const frame2 = encodeMessage(msg, "w", LINK.maxFrame)[0];
+    const e = logEntry("↑", msg.t, 1);
+    e.bytes = frame2.length;
+    if (sim.btLost) {
+      e.lost = true;
+      return;
+    }
+    link.up.push({ at: sim.t + LINK.latency, msg });
+  }
+  function pumpLink(flush) {
+    while (link.down.length && (flush || link.down[0].at <= sim.t)) {
+      const f = link.down.shift();
+      if (sim.btLost) {
+        link.dropped++;
+        continue;
+      }
+      link.lat.push(sim.t - f.sentAt);
+      if (link.lat.length > 30) link.lat.shift();
+      const m = watch.asm.feed(f.frame, sim.t * 1e3);
+      if (m) watch.state.apply(m, sim.t * 1e3).forEach(sendUp);
+    }
+    while (link.up.length && (flush || link.up[0].at <= sim.t)) {
+      const u = link.up.shift();
+      if (!sim.btLost) sync.onWatchMessage(u.msg, sim.t * 1e3);
+    }
+    if (link.resyncAt !== null && sim.t >= link.resyncAt) {
+      link.resyncAt = null;
+      if (!sync.resync(sim.t * 1e3)) sendDown(encodeMessage({ t: T.CONNECTION_STATUS, gps: 1 }, "c")[0], "CS", 1);
+    }
+    while (link.win.length && link.win[0][0] < sim.t - 5) link.win.shift();
+  }
+  var sync = createPhoneSync({
+    origin: city.origin,
+    tileSize: 400,
+    maxFrame: LINK.maxFrame,
+    maxTiles: 16,
+    getTile: (tx, ty, z) => city.roadsInTile(tx, ty, z),
+    send: sendDown,
+    onCommand: (c) => {
+      if (c === "STOP") stopNav();
+    }
+  });
+  function setPlan(route) {
+    truth.plan = route.pts.map((p) => [p[0], p[1]]);
+    truth.nodeIds = route.nodeIds.slice();
+    truth.cls = route.cls.slice();
+    truth.names = route.names.slice();
+    truth.seg = 0;
+    truth.off = false;
+  }
+  function reachVertex(i) {
+    const node = truth.nodeIds[i];
+    const prev = truth.lastNode;
+    if (node >= 0) truth.lastNode = node;
+    const last = i >= truth.plan.length - 1;
+    if (node >= 0 && (sim.wrongTurn || last && truth.off)) {
+      const planned = last ? -1 : truth.nodeIds[i + 1];
+      const alts = city.neighbors(node).filter((l) => l.to !== prev && l.to !== planned);
+      if (alts.length) {
+        const a = alts[0];
+        truth.plan = [truth.plan[i], [city.nodes[a.to].x, city.nodes[a.to].y]];
+        truth.nodeIds = [node, a.to];
+        truth.cls = [a.e.cls];
+        truth.names = [a.e.name];
+        truth.seg = 0;
+        truth.off = true;
+        sim.wrongTurn = false;
+        return true;
+      }
+    }
+    truth.seg = i;
+    return !last;
+  }
+  function advanceTruth(dt) {
+    if (!truth.plan) {
+      truth.speed = 0;
+      return;
+    }
+    const p = truth.plan;
+    if (truth.seg >= p.length - 1) {
+      truth.speed = 0;
+      return;
+    }
+    const next = p[truth.seg + 1];
+    const d = dist(truth.x, truth.y, next[0], next[1]);
+    let vmax = city.speedOf(truth.cls[truth.seg], phone.vehicle);
+    if (truth.seg + 2 < p.length) {
+      const turn = Math.abs(angleDiff(
+        bearing(p[truth.seg][0], p[truth.seg][1], next[0], next[1]),
+        bearing(next[0], next[1], p[truth.seg + 2][0], p[truth.seg + 2][1])
+      ));
+      if (turn > 35 && d < 45) vmax = Math.min(vmax, 3.5 + d * 0.12);
+    } else if (d < 40 && !truth.off) vmax = Math.min(vmax, 1.5 + d * 0.15);
+    truth.speed += Math.max(-3.5 * dt, Math.min(2.2 * dt, vmax - truth.speed));
+    let move = truth.speed * dt;
+    while (move > 0 && truth.seg < truth.plan.length - 1) {
+      const q = truth.plan[truth.seg + 1];
+      const left = dist(truth.x, truth.y, q[0], q[1]);
+      if (move < left) {
+        truth.x += (q[0] - truth.x) / left * move;
+        truth.y += (q[1] - truth.y) / left * move;
+        move = 0;
+      } else {
+        truth.x = q[0];
+        truth.y = q[1];
+        move -= left;
+        if (!reachVertex(truth.seg + 1)) {
+          truth.speed = 0;
+          break;
+        }
+      }
+    }
+    if (truth.seg < truth.plan.length - 1) {
+      const a = truth.plan[truth.seg], b = truth.plan[truth.seg + 1];
+      truth.bearing = bearing(a[0], a[1], b[0], b[1]);
+    }
+  }
+  function currentFrom() {
+    if (truth.plan && truth.seg < truth.plan.length - 1 && truth.nodeIds[truth.seg + 1] >= 0) {
+      const q = truth.plan[truth.seg + 1];
+      if (dist(truth.x, truth.y, q[0], q[1]) > 1) {
+        return {
+          x: truth.x,
+          y: truth.y,
+          viaNode: truth.nodeIds[truth.seg + 1],
+          fromNode: truth.lastNode,
+          name: truth.names[truth.seg],
+          cls: truth.cls[truth.seg]
+        };
+      }
+    }
+    return { node: truth.lastNode };
+  }
+  var noiseSeed = 7;
+  function noise() {
+    noiseSeed = noiseSeed * 16807 % 2147483647;
+    return (noiseSeed / 2147483647 - 0.5) * 2;
+  }
+  function gpsTick() {
+    if (sim.gpsLost) {
+      if (phone.gpsOk) {
+        phone.gpsOk = false;
+        if (phone.screen === "nav") sync.gpsLost();
+      }
+      return;
+    }
+    phone.gpsOk = true;
+    const fix = {
+      x: truth.x + noise() * 3,
+      y: truth.y + noise() * 3,
+      speed: truth.speed,
+      bearing: truth.bearing,
+      accuracy: 5
+    };
+    phone.fix = fix;
+    if (phone.screen !== "nav") return;
+    if (phone.recalcAt !== null) {
+      if (sim.t >= phone.recalcAt) finishRecalc();
+      return;
+    }
+    const res = phone.tracker.update(fix);
+    phone.res = res;
+    phone.resAt = sim.t;
+    sync.location(res, fix);
+    announce(res);
+    if (res.arrived) {
+      arrive();
+      return;
+    }
+    if (res.offRoute) {
+      phone.pendingId = "x" + (++routeSeq).toString(36);
+      phone.recalcAt = sim.t + 1.5;
+      sync.recalculating(phone.pendingId);
+      say("Đang tính lại tuyến đường");
+    }
+  }
+  function finishRecalc() {
+    const route = city.route(currentFrom(), phone.dest, phone.vehicle);
+    phone.recalcAt = null;
+    if (!route) return;
+    route.id = phone.pendingId;
+    phone.route = route;
+    phone.tracker = createRouteTracker(route);
+    phone.res = null;
+    phone.lastMan = -1;
+    setPlan(route);
+    sync.setRoute(route, null, true);
+  }
+  function announce(res) {
+    const m = res.maneuver;
+    const into = m.street ? " vào " + m.street : "";
+    if (res.maneuverIndex !== phone.lastMan) {
+      phone.lastMan = res.maneuverIndex;
+      phone.alerted = false;
+      if (res.distanceToTurn > 200) say("Đi tiếp " + formatDistance(res.distanceToTurn) + " rồi " + signText(m.sign).toLowerCase() + into);
+    }
+    if (!phone.alerted && res.distanceToTurn < 150 && m.sign !== SIGN.CONTINUE) {
+      phone.alerted = true;
+      say(m.sign === SIGN.FINISH ? "Sắp đến điểm đích" : "Sau " + formatDistance(res.distanceToTurn) + ", " + signText(m.sign).toLowerCase() + into);
+    }
+  }
+  function say(text) {
+    phone.caption = text;
+    phone.captionUntil = sim.t + 5;
+    if (phone.muted) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "vi-VN";
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) {
+    }
+  }
+  function selectDestination(place) {
+    phone.dest = place;
+    phone.recents = [place].concat(phone.recents.filter((p) => p.id !== place.id)).slice(0, 3);
+    computePreview();
+    phone.screen = phone.preview ? "preview" : "home";
+    phone.pan = { x: 0, y: 0 };
+    $("search").value = "";
+    renderPhone();
+  }
+  function computePreview() {
+    phone.preview = phone.dest ? city.route(currentFrom(), phone.dest, phone.vehicle) : null;
+  }
+  function startNav() {
+    if (!phone.preview) return;
+    const route = phone.preview;
+    phone.route = route;
+    phone.tracker = createRouteTracker(route);
+    phone.res = null;
+    phone.lastMan = -1;
+    phone.recalcAt = null;
+    setPlan(route);
+    sync.setRoute(route, { vehicle: phone.vehicle, destination: phone.dest.name }, false);
+    phone.screen = "nav";
+    sim.running = true;
+    sim.nextFix = sim.t;
+    renderPhone();
+    renderControls();
+  }
+  function stopNav() {
+    sync.stop();
+    phone.screen = "home";
+    phone.route = null;
+    phone.tracker = null;
+    phone.res = null;
+    phone.dest = null;
+    phone.preview = null;
+    truth.plan = null;
+    truth.speed = 0;
+    sim.running = false;
+    renderPhone();
+    renderControls();
+  }
+  function arrive() {
+    sync.arrive();
+    phone.screen = "arrived";
+    truth.plan = null;
+    truth.speed = 0;
+    sim.running = false;
+    say("Bạn đã đến " + phone.dest.name);
+    renderPhone();
+    renderControls();
+  }
+  var PHONE_THEME = {
+    light: {
+      bg: "#e9ece4",
+      casing: "#b9beb2",
+      road: "#ffffff",
+      main: "#f6dc8c",
+      mainCasing: "#c9a545",
+      label: "#4b5147",
+      route: "#1463e0",
+      routeDone: "#9db4d6",
+      routeEdge: "#ffffff",
+      pin: "#c8321e"
+    },
+    dark: {
+      bg: "#1b1d21",
+      casing: "#15171a",
+      road: "#40454d",
+      main: "#6b717c",
+      mainCasing: "#15171a",
+      label: "#aab0b8",
+      route: "#4a9bff",
+      routeDone: "#27466f",
+      routeEdge: "#0e1013",
+      pin: "#ff7a5c"
+    }
+  };
+  var pcv = $("pmap");
+  var pctx = pcv.getContext("2d");
+  function phoneDisplayPos() {
+    if (phone.screen === "nav" && phone.res && phone.route && phone.res.distanceFromRoute <= 20) {
+      const along = phone.res.along + truth.speed * Math.min(1.2, sim.t - phone.resAt);
+      const p = pointAt(phone.route, along), a = phone.route.pts[p[2]], b = phone.route.pts[p[2] + 1];
+      return { x: p[0], y: p[1], along, bearing: bearing(a[0], a[1], b[0], b[1]) };
+    }
+    if (phone.fix) return { x: phone.fix.x, y: phone.fix.y, along: phone.res ? phone.res.along : 0, bearing: truth.bearing };
+    return { x: truth.x, y: truth.y, along: 0, bearing: truth.bearing };
+  }
+  var phoneHeading = 20;
+  var phoneView = null;
+  function drawPhoneMap() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = pcv.clientWidth, h = pcv.clientHeight;
+    if (pcv.width !== Math.round(w * dpr)) {
+      pcv.width = Math.round(w * dpr);
+      pcv.height = Math.round(h * dpr);
+    }
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const th = PHONE_THEME[phone.theme];
+    const pos = phoneDisplayPos();
+    let v;
+    if (phone.screen === "nav") {
+      phoneHeading += Math.max(-8, Math.min(8, angleDiff(phoneHeading, pos.bearing)));
+      v = makeView(pos.x, pos.y, phoneHeading, 0.62, w / 2, h * 0.6);
+    } else if (phone.screen === "preview" && phone.preview) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      phone.preview.pts.forEach((p) => {
+        x0 = Math.min(x0, p[0]);
+        x1 = Math.max(x1, p[0]);
+        y0 = Math.min(y0, p[1]);
+        y1 = Math.max(y1, p[1]);
+      });
+      const s = Math.min((w - 70) / Math.max(200, x1 - x0), (h - 330) / Math.max(200, y1 - y0));
+      v = makeView((x0 + x1) / 2, (y0 + y1) / 2, 0, s, w / 2, 70 + (h - 330) / 2);
+    } else {
+      v = makeView(pos.x - phone.pan.x, pos.y - phone.pan.y, 0, 0.21, w / 2, h * 0.5);
+    }
+    phoneView = v;
+    const X = (x, y) => v.cx + ((x - v.x) * v.cos - (y - v.y) * v.sin) * v.scale;
+    const Y = (x, y) => v.cy - ((x - v.x) * v.sin + (y - v.y) * v.cos) * v.scale;
+    const k = Math.sqrt(v.scale / 0.21);
+    pctx.fillStyle = th.bg;
+    pctx.fillRect(0, 0, w, h);
+    pctx.lineCap = "round";
+    pctx.lineJoin = "round";
+    const widths = [5.5 * k, 4 * k, 2 * k];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let cls = 2; cls >= 0; cls--) {
+        pctx.beginPath();
+        city.edges.forEach((e) => {
+          if (e.cls !== cls) return;
+          const a = city.nodes[e.a], b = city.nodes[e.b];
+          pctx.moveTo(X(a.x, a.y), Y(a.x, a.y));
+          pctx.lineTo(X(b.x, b.y), Y(b.x, b.y));
+        });
+        pctx.lineWidth = widths[cls] + (pass === 0 ? 2 : 0);
+        pctx.strokeStyle = pass === 0 ? cls === 0 ? th.mainCasing : th.casing : cls === 0 ? th.main : th.road;
+        pctx.stroke();
+      }
+    }
+    pctx.font = "500 " + Math.max(9, Math.min(12, 9 * k)) + 'px "Be Vietnam Pro", sans-serif';
+    pctx.textAlign = "center";
+    pctx.textBaseline = "middle";
+    city.edges.forEach((e, i) => {
+      if (e.cls === 2 && v.scale < 0.5) return;
+      if (i % 2 && v.scale < 0.5) return;
+      const a = city.nodes[e.a], b = city.nodes[e.b];
+      const ax = X(a.x, a.y), ay = Y(a.x, a.y), bx = X(b.x, b.y), by = Y(b.x, b.y);
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < pctx.measureText(e.name).width + 14) return;
+      let ang = Math.atan2(by - ay, bx - ax);
+      if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+      pctx.save();
+      pctx.translate((ax + bx) / 2, (ay + by) / 2);
+      pctx.rotate(ang);
+      pctx.lineWidth = 3;
+      pctx.strokeStyle = th.bg;
+      pctx.strokeText(e.name, 0, -widths[e.cls] / 2 - 7);
+      pctx.fillStyle = th.label;
+      pctx.fillText(e.name, 0, -widths[e.cls] / 2 - 7);
+      pctx.restore();
+    });
+    const route = phone.screen === "nav" ? phone.route : phone.screen === "preview" ? phone.preview : null;
+    if (route) {
+      const line = (pts, color, width) => {
+        pctx.beginPath();
+        pts.forEach((p, i) => i ? pctx.lineTo(X(p[0], p[1]), Y(p[0], p[1])) : pctx.moveTo(X(p[0], p[1]), Y(p[0], p[1])));
+        pctx.strokeStyle = color;
+        pctx.lineWidth = width;
+        pctx.stroke();
+      };
+      const along = phone.screen === "nav" ? pos.along : 0;
+      const cut = pointAt(route, along);
+      const done = route.pts.slice(0, cut[2] + 1).concat([[cut[0], cut[1]]]);
+      const todo = [[cut[0], cut[1]]].concat(route.pts.slice(cut[2] + 1));
+      line(route.pts, th.routeEdge, 6 * k + 3);
+      line(done, th.routeDone, 6 * k);
+      line(todo, th.route, 6 * k);
+    }
+    if (phone.dest) {
+      const dx = X(phone.dest.x, phone.dest.y), dy = Y(phone.dest.x, phone.dest.y);
+      pctx.beginPath();
+      pctx.arc(dx, dy, 8, 0, 6.2832);
+      pctx.fillStyle = th.pin;
+      pctx.fill();
+      pctx.lineWidth = 3;
+      pctx.strokeStyle = "#fff";
+      pctx.stroke();
+    }
+    const mx = X(pos.x, pos.y), my = Y(pos.x, pos.y);
+    if (phone.screen === "nav") {
+      pctx.beginPath();
+      pctx.moveTo(mx, my - 15);
+      pctx.lineTo(mx + 11, my + 12);
+      pctx.lineTo(mx, my + 6);
+      pctx.lineTo(mx - 11, my + 12);
+      pctx.closePath();
+      pctx.fillStyle = "#1463e0";
+      pctx.fill();
+      pctx.lineWidth = 2.5;
+      pctx.strokeStyle = "#fff";
+      pctx.stroke();
+    } else {
+      pctx.beginPath();
+      pctx.arc(mx, my, 15, 0, 6.2832);
+      pctx.fillStyle = "rgba(20,99,224,.18)";
+      pctx.fill();
+      pctx.beginPath();
+      pctx.arc(mx, my, 6.5, 0, 6.2832);
+      pctx.fillStyle = "#1463e0";
+      pctx.fill();
+      pctx.lineWidth = 2.5;
+      pctx.strokeStyle = "#fff";
+      pctx.stroke();
+    }
+  }
+  var ICON = {
+    straight: '<path d="M24 42V10M12 21 24 9l12 12"/>',
+    right: '<path d="M15 42V25a7 7 0 0 1 7-7h16M29 8l10 10-10 10"/>',
+    slight: '<path d="M18 42V29l15-15M19 12h16v16"/>',
+    sharp: '<path d="M15 42V12l19 19M35 16v16H19"/>',
+    uturn: '<path d="M14 42V20a9 9 0 0 1 18 0v15M24 27l8 9 8-9"/>',
+    round: '<path d="M24 42V32"/><circle cx="24" cy="22" r="9"/><path d="M33 10l1 9-9-1"/>',
+    finish: '<path d="M24 43s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z"/><circle cx="24" cy="20" r="4.5"/>'
+  };
+  function turnIcon(sign) {
+    const a = Math.abs(sign);
+    const shape = sign === SIGN.FINISH ? "finish" : sign === SIGN.U_TURN ? "uturn" : sign === SIGN.ROUNDABOUT ? "round" : a === 2 ? "right" : a === 1 || a === 7 ? "slight" : a === 3 ? "sharp" : "straight";
+    const flip = sign < 0 && sign !== SIGN.U_TURN ? ' transform="translate(48 0) scale(-1 1)"' : "";
+    return '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g' + flip + ">" + ICON[shape] + "</g></svg>";
+  }
+  function clock(offsetSec) {
+    const s = Math.round(START_CLOCK + sim.t + (offsetSec || 0));
+    const h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  }
+  function renderSuggestions() {
+    const q = $("search").value, box = $("suggest");
+    const focused = document.activeElement === $("search");
+    if (!focused && !q) {
+      box.hidden = true;
+      return;
+    }
+    let items = city.search(q, truth).slice(0, 5);
+    if (!q && phone.recents.length) {
+      const rec = phone.recents.map((p) => ({ place: p, distance: dist(truth.x, truth.y, p.x, p.y), recent: true }));
+      items = rec.concat(items.filter((i) => !phone.recents.some((p) => p.id === i.place.id))).slice(0, 5);
+    }
+    box.hidden = false;
+    box.innerHTML = items.length ? items.map((i) => '<button type="button" class="sg" data-id="' + i.place.id + '"><span class="sg-name">' + esc(i.place.name) + '</span><span class="sg-dist">' + formatDistance(i.distance) + '</span><span class="sg-addr">' + (i.recent ? "Gần đây, " : "") + esc(i.place.address) + "</span></button>").join("") : '<p class="sg-empty">Không tìm thấy địa điểm. Thử tên đường hoặc chạm vào bản đồ để chọn điểm.</p>';
+  }
+  function renderPhone() {
+    const el = $("phone");
+    el.dataset.screen = phone.screen;
+    el.dataset.theme = phone.theme;
+    $("veh-moto").setAttribute("aria-pressed", phone.vehicle === "motorcycle");
+    $("veh-car").setAttribute("aria-pressed", phone.vehicle === "car");
+    $("mute").setAttribute("aria-pressed", !phone.muted);
+    $("mute").textContent = phone.muted ? "Bật tiếng" : "Tắt tiếng";
+    if (phone.screen === "preview" && phone.preview) {
+      $("pv-name").textContent = phone.dest.name;
+      $("pv-addr").textContent = phone.dest.address;
+      $("pv-dist").textContent = formatDistance(phone.preview.total);
+      $("pv-time").textContent = formatDuration(phone.preview.time);
+      $("pv-eta").textContent = clock(phone.preview.time);
+    }
+    if (phone.screen === "arrived" && phone.dest) $("ar-name").textContent = phone.dest.name;
+    renderSuggestions();
+  }
+  function renderPhoneLive() {
+    const wlink = $("p-watch");
+    wlink.textContent = sim.btLost ? "Watch Fit 4: mất kết nối" : "Watch Fit 4: đã kết nối";
+    wlink.classList.toggle("bad", sim.btLost);
+    if (phone.screen !== "nav") return;
+    const res = phone.res, banner = $("nav-banner");
+    if (!phone.gpsOk) {
+      banner.className = "nav-banner warn";
+      $("nav-icon").innerHTML = "";
+      $("nav-dist").textContent = "Mất tín hiệu GPS";
+      $("nav-street").textContent = "Đang chờ định vị lại";
+    } else if (phone.recalcAt !== null) {
+      banner.className = "nav-banner warn";
+      $("nav-icon").innerHTML = "";
+      $("nav-dist").textContent = "Đang tính lại";
+      $("nav-street").textContent = "Bạn đã đi lệch tuyến đường";
+    } else if (res) {
+      banner.className = "nav-banner";
+      $("nav-icon").innerHTML = turnIcon(res.maneuver.sign);
+      $("nav-dist").textContent = formatDistance(res.distanceToTurn);
+      $("nav-street").textContent = signText(res.maneuver.sign) + (res.maneuver.street ? " vào " + res.maneuver.street : "");
+      $("nav-road").textContent = phone.route.names[Math.min(res.seg, phone.route.names.length - 1)] || "";
+      $("nav-left").textContent = formatDistance(res.remainingDistance) + ", " + formatDuration(res.remainingTime);
+      $("nav-eta").textContent = clock(res.remainingTime);
+    }
+    $("nav-speed").textContent = Math.round(truth.speed * 3.6);
+    const cap = $("nav-caption");
+    cap.hidden = !(phone.caption && sim.t < phone.captionUntil);
+    cap.textContent = phone.caption;
+  }
+  var wctx = $("wmap").getContext("2d");
+  var STATE_TEXT = {
+    DISCONNECTED: ["Chưa kết nối điện thoại", "Mở FitMap trên điện thoại"],
+    IDLE: ["Chờ bắt đầu hành trình", "Chọn điểm đến trên điện thoại"],
+    LOCATING: ["Đang định vị GPS", "Giữ điện thoại ở nơi thoáng"],
+    LINK_LOST: ["Mất kết nối", "Đang chờ điện thoại"],
+    ARRIVED: ["Đã đến điểm đích", ""],
+    ENDED: ["Kết thúc hành trình", "Chạm để về màn hình chờ"]
+  };
+  function renderWatch(force) {
+    const st = watch.state, now = sim.t * 1e3;
+    st.tick(now);
+    const idleLike = st.screen === SCREEN.IDLE || st.screen === SCREEN.ENDED || st.screen === SCREEN.ARRIVED;
+    if (sim.btLost && idleLike && sim.t - st.lastRxAt / 1e3 > 5) st.screen = SCREEN.DISCONNECTED;
+    if (st.vibrate) {
+      watch.buzzUntil = performance.now() + 500;
+      $("w-buzz").textContent = "Rung: " + { TURN: "sắp rẽ", OFF_ROUTE: "lệch tuyến", ARRIVED: "đến nơi" }[st.vibrate];
+      st.vibrate = null;
+    }
+    $("watch").classList.toggle("buzz", performance.now() < watch.buzzUntil);
+    $("w-buzz").hidden = performance.now() > watch.buzzUntil + 1200;
+    const wall = performance.now();
+    if (!force && wall - watch.lastDraw < 1e3 / WATCH.fps) return;
+    watch.lastDraw = wall;
+    const scr = $("wscreen");
+    const showMap = (st.screen === SCREEN.NAVIGATING || st.screen === SCREEN.RECALCULATING || st.screen === SCREEN.LINK_LOST) && st.loc;
+    scr.dataset.screen = st.screen;
+    scr.dataset.mode = st.screen === SCREEN.NAVIGATING ? watch.mode : "map";
+    scr.dataset.map = showMap ? "1" : "0";
+    $("w-time").textContent = clock();
+    if (showMap) {
+      let x = st.loc.x, y = st.loc.y, along = st.loc.along, target = st.loc.bearing;
+      if (st.route && !st.loc.off && st.screen === SCREEN.NAVIGATING) {
+        const dt = Math.min(1.5, (now - st.loc.at) / 1e3);
+        along = st.loc.along + st.loc.speedKmh / 3.6 * dt;
+        const p = pointAt(st.route, along);
+        x = p[0];
+        y = p[1];
+        const a = st.route.pts[p[2]], b = st.route.pts[p[2] + 1];
+        target = bearing(a[0], a[1], b[0], b[1]);
+      }
+      watch.heading += Math.max(-30, Math.min(30, angleDiff(watch.heading, target)));
+      watch.scale += (autoScale(st.man ? st.man.distance : null, WATCH.baseScale, WATCH.nearScale) - watch.scale) * 0.3;
+      if (watch.mode === "map" || st.screen !== SCREEN.NAVIGATING) {
+        watch.segs = drawWatchMap(wctx, st, {
+          W: WATCH.W,
+          H: WATCH.H,
+          cx: WATCH.cx,
+          cy: WATCH.cy,
+          x,
+          y,
+          along,
+          heading: watch.heading,
+          scale: watch.scale,
+          caps: { fill: false, text: true },
+          labelTop: 96,
+          labelBottom: 300
+        });
+      }
+      $("w-speed").textContent = st.loc.speedKmh;
+      if (st.man) {
+        $("w-icon").innerHTML = $("w-min-icon").innerHTML = turnIcon(st.man.sign);
+        $("w-dist").textContent = $("w-min-dist").textContent = formatDistance(st.man.distance);
+        const line = signText(st.man.sign) + (st.man.street ? " vào " + st.man.street : "");
+        $("w-street").textContent = line.length > 24 && st.man.street ? st.man.street : line;
+        $("w-min-street").textContent = line;
+      }
+      $("w-sum").textContent = $("w-min-sum").textContent = formatDistance(st.remainingDistance) + " · " + formatDuration(st.remainingTime) + " · " + clock(st.remainingTime);
+    }
+    const txt = st.screen === SCREEN.RECALCULATING ? ["Đang tính lại tuyến đường", ""] : STATE_TEXT[st.screen];
+    if (txt) {
+      $("w-state-title").textContent = txt[0];
+      $("w-state-sub").textContent = st.screen === SCREEN.ARRIVED ? st.destination : txt[1];
+    }
+  }
+  function renderStats() {
+    const bytes = link.win.reduce((s, w) => s + w[1], 0);
+    const span = Math.max(1, Math.min(5, sim.t));
+    const lat = link.lat.length ? link.lat.reduce((s, v) => s + v, 0) / link.lat.length : 0;
+    $("bt").textContent = sim.btLost ? "Bluetooth: Mất kết nối" : "Bluetooth: Đã kết nối";
+    $("link").classList.toggle("down", sim.btLost);
+    $("s-rate").textContent = Math.round(bytes / span) + " B/s";
+    $("s-frames").textContent = link.frames;
+    $("s-bytes").textContent = (link.bytes / 1024).toFixed(1).replace(".", ",") + " kB";
+    $("s-lat").textContent = Math.round(lat * 1e3) + " ms";
+    $("s-drop").textContent = link.dropped + watch.state.dropped;
+    $("s-tiles").textContent = watch.state.tileCount + " ô, " + watch.segs + " đoạn";
+    $("s-clock").textContent = clock();
+    $("log").innerHTML = link.log.map((e) => '<tr class="' + (e.lost ? "lost" : "") + '"><td>' + clock().slice(0, 0) + e.t.toFixed(1).replace(".", ",") + " s</td><td>" + e.dir + "</td><td>" + (TYPE_NAME[e.type] || e.type) + "</td><td>" + e.bytes + " B" + (e.frames > 1 ? ", " + e.frames + " khung" : "") + (e.lost ? ", mất" : "") + "</td></tr>").join("");
+  }
+  function renderControls() {
+    $("play").disabled = sim.running;
+    $("pause").disabled = !sim.running;
+    document.querySelectorAll("[data-mult]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.mult) === sim.mult));
+    $("gps").setAttribute("aria-pressed", sim.gpsLost);
+    $("btx").setAttribute("aria-pressed", sim.btLost);
+    $("wrong").setAttribute("aria-pressed", sim.wrongTurn);
+    $("wrong").disabled = phone.screen !== "nav";
+  }
+  $("play").onclick = () => {
+    if (phone.screen === "home" || phone.screen === "arrived") {
+      const work = city.places[1], home = city.places[0];
+      const target = dist(truth.x, truth.y, work.x, work.y) > 100 ? work : home;
+      selectDestination(target);
+    }
+    if (phone.screen === "preview") startNav();
+    sim.running = true;
+    renderControls();
+  };
+  $("pause").onclick = () => {
+    sim.running = false;
+    renderControls();
+  };
+  document.querySelectorAll("[data-mult]").forEach((b) => b.onclick = () => {
+    sim.mult = Number(b.dataset.mult);
+    renderControls();
+  });
+  $("gps").onclick = () => {
+    sim.gpsLost = !sim.gpsLost;
+    renderControls();
+  };
+  $("btx").onclick = () => {
+    sim.btLost = !sim.btLost;
+    if (sim.btLost) {
+      link.down = [];
+      link.up = [];
+      watch.asm.reset();
+    } else {
+      link.nextFree = sim.t;
+      link.resyncAt = sim.t + 0.6;
+    }
+    renderControls();
+  };
+  $("wrong").onclick = () => {
+    sim.wrongTurn = !sim.wrongTurn;
+    renderControls();
+  };
+  $("reset").onclick = () => location.reload();
+  $("search").oninput = renderSuggestions;
+  $("search").onfocus = renderSuggestions;
+  $("search").onblur = () => setTimeout(renderSuggestions, 150);
+  $("suggest").onclick = (ev) => {
+    const b = ev.target.closest(".sg");
+    if (b) selectDestination(city.places.find((p) => p.id === b.dataset.id) || phone.recents.find((p) => p.id === b.dataset.id));
+  };
+  $("chip-home").onclick = () => selectDestination(city.places[0]);
+  $("chip-work").onclick = () => selectDestination(city.places[1]);
+  $("locate").onclick = () => {
+    phone.pan = { x: 0, y: 0 };
+  };
+  $("theme").onclick = () => {
+    phone.theme = phone.theme === "light" ? "dark" : "light";
+    renderPhone();
+  };
+  $("veh-moto").onclick = () => {
+    phone.vehicle = "motorcycle";
+    computePreview();
+    renderPhone();
+  };
+  $("veh-car").onclick = () => {
+    phone.vehicle = "car";
+    computePreview();
+    renderPhone();
+  };
+  $("pv-start").onclick = startNav;
+  $("pv-cancel").onclick = () => {
+    phone.screen = "home";
+    phone.dest = null;
+    phone.preview = null;
+    renderPhone();
+  };
+  $("mute").onclick = () => {
+    phone.muted = !phone.muted;
+    renderPhone();
+  };
+  $("stop").onclick = stopNav;
+  $("ar-done").onclick = () => {
+    phone.screen = "home";
+    phone.dest = null;
+    phone.preview = null;
+    sync.stop();
+    renderPhone();
+  };
+  $("wscreen").onclick = () => {
+    const st = watch.state;
+    if (st.screen === SCREEN.NAVIGATING) watch.mode = watch.mode === "map" ? "turn" : "map";
+    else if (st.screen === SCREEN.ENDED) st.screen = SCREEN.IDLE;
+    renderWatch(true);
+  };
+  $("wscreen").onkeydown = (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      $("wscreen").onclick();
+    }
+  };
+  var drag = null;
+  pcv.onpointerdown = (ev) => {
+    if (phone.screen === "home") {
+      drag = { x: ev.clientX, y: ev.clientY, moved: false };
+      pcv.setPointerCapture(ev.pointerId);
+    }
+  };
+  pcv.onpointermove = (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    if (drag.moved) {
+      phone.pan.x += dx / 0.21;
+      phone.pan.y -= dy / 0.21;
+      drag.x = ev.clientX;
+      drag.y = ev.clientY;
+    }
+  };
+  pcv.onpointerup = (ev) => {
+    if (drag && !drag.moved && phoneView) {
+      const r = pcv.getBoundingClientRect(), v = phoneView;
+      const px = (ev.clientX - r.left - v.cx) / v.scale, py = -(ev.clientY - r.top - v.cy) / v.scale;
+      selectDestination(city.placeAt(v.x + px, v.y + py));
+    }
+    drag = null;
+  };
+  var lastWall = performance.now();
+  var lastStats = 0;
+  function frame(nowWall) {
+    const dtWall = Math.min(0.1, (nowWall - lastWall) / 1e3);
+    lastWall = nowWall;
+    if (sim.running) {
+      let remain = dtWall * sim.mult;
+      while (remain > 0) {
+        const step = Math.min(0.1, remain);
+        remain -= step;
+        sim.t += step;
+        advanceTruth(step);
+        if (sim.t >= sim.nextFix) {
+          sim.nextFix += 1;
+          if (sim.nextFix < sim.t) sim.nextFix = sim.t + 1;
+          gpsTick();
+        }
+        pumpLink();
+      }
+    } else {
+      pumpLink(true);
+    }
+    drawPhoneMap();
+    renderPhoneLive();
+    renderWatch(false);
+    if (nowWall - lastStats > 250) {
+      lastStats = nowWall;
+      renderStats();
+    }
+    requestAnimationFrame(frame);
+  }
+  function boot(saved) {
+    if (saved && saved.theme) phone.theme = saved.theme;
+    if (saved && saved.mult) sim.mult = saved.mult;
+    sendDown(encodeMessage({ t: T.CONNECTION_STATUS, gps: 1 }, "c")[0], "CS", 1);
+    sim.t = 0.3;
+    pumpLink();
+    renderPhone();
+    renderControls();
+    renderStats();
+    renderWatch(true);
+    requestAnimationFrame(frame);
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ theme: phone.theme, mult: sim.mult }));
+  if (hot && hot.ready) hot.ready(boot);
+  else boot(hot && hot.data || {});
+  window.__fitmap = { sim, phone, watch, link, truth, city };
+})();
+</script>
+</body>
+</html>

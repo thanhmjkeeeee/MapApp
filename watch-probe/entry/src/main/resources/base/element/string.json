@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "FitMap Probe"
+    },
+    {
+      "name": "MainAbility_desc",
+      "value": "FitMap Probe"
+    },
+    {
+      "name": "MainAbility_label",
+      "value": "FitMap Probe"
+    }
+  ]
+}

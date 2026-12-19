@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Giao diện dựng bằng Compose; theme này chỉ dùng cho cửa sổ trước khi Compose vẽ. -->
+    <style name="Theme.FitMap" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

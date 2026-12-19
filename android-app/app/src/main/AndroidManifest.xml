@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- VIETMAP API và Overpass API -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- GPS của điện thoại (android.location.LocationManager, không dùng Google Play Services) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Dịch vụ tiền cảnh kiểu location: Android 9+ cần FOREGROUND_SERVICE, Android 14+ cần thêm FOREGROUND_SERVICE_LOCATION -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Android 13+: hiện thông báo của dịch vụ tiền cảnh -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Wear Engine đi qua ứng dụng Huawei Health. Manifest của hai dự án tham chiếu không khai báo quyền Bluetooth
+         hay "thiết bị lân cận" nào, nên ứng dụng này cũng không khai báo. -->
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+
+    <!-- Android 11+: cần khai báo để kiểm tra Huawei Health đã cài hay chưa -->
+    <queries>
+        <package android:name="com.huawei.health" />
+    </queries>
+
+    <application
+        android:name=".FitMapApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FitMap">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.FitMap">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".service.NavigationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
+
+</manifest>

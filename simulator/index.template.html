@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitMap Simulator</title>
+<meta name="claude:search" content="Trình mô phỏng FitMap Navigation: một điện thoại Android và một đồng hồ Huawei Watch Fit 4 chạy cùng một hành trình dẫn đường. Người dùng tìm điểm đến, chạy thử, đổi tốc độ, giả lập mất GPS, mất Bluetooth và đi sai đường để xem bản đồ trên đồng hồ phản ứng. Giao diện gồm hai thiết bị đặt cạnh nhau, thanh điều khiển và bảng bản tin đồng bộ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Bàn thử thiết bị: nền bê tông xám, xanh biển báo giao thông làm màu nhấn, hai thiết bị màu đen là trung tâm. */
+:root{--bench:#dfe2db;--surface:#f3f4f0;--ink:#1a1e22;--muted:#596057;--line:#c2c6bc;--sign:#0b4fa0;--sign-ink:#fff;--amber:#e9a800;--danger:#b83220;--ok:#1f7a3d}
+@media (prefers-color-scheme:dark){:root{--bench:#17191c;--surface:#212428;--ink:#e9ebe6;--muted:#9da39a;--line:#393d43;--sign:#5aa2ff;--sign-ink:#0c1420;--danger:#ff7a5c;--ok:#5fcf86}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bench);color:var(--ink);font:400 15px/1.45 "Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 20px 40px}
+h1,h2,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.top h1{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.top p{color:var(--muted);flex:1 1 320px;max-width:62ch}
+.top .tag{font-size:13px;font-weight:500;border:1px solid var(--line);border-radius:4px;padding:2px 8px;color:var(--muted)}
+</style>
+<header class="top">
+  <h1>FitMap Simulator</h1>
+  <p>Nhấn Chạy thử để đi hành trình mẫu, hoặc tìm điểm đến trên điện thoại. Chạm vào màn hình đồng hồ để đổi giữa bản đồ và chỉ dẫn tối giản.</p>
+  <span class="tag">Bản đồ, GPS và Bluetooth là dữ liệu mô phỏng</span>
+</header>
+
+<style>
+.bench{display:grid;grid-template-columns:1fr 84px 1fr;gap:0;align-items:start;padding:22px 0 8px}
+.bay{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+.bay h2{font-size:14px;font-weight:600;color:var(--muted)}
+.link{align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:230px;color:var(--sign)}
+.link svg{width:64px;height:20px}
+.link span{font-size:12px;font-weight:600}
+.link.down{color:var(--danger)}
+.link.down svg{opacity:.35}
+@media (max-width:760px){.bench{grid-template-columns:1fr}.link{margin:6px 0;transform:rotate(90deg)}.link span{display:none}}
+
+/* Điện thoại */
+.phone{--p-surface:#fff;--p-ink:#161a1e;--p-muted:#5d645b;--p-line:#dfe2da;--p-accent:#0b4fa0;width:316px;height:640px;padding:9px;border-radius:40px;background:#0c0d0f;box-shadow:0 14px 30px -18px rgba(0,0,0,.6)}
+.phone[data-theme=dark]{--p-surface:#22262b;--p-ink:#eceee9;--p-muted:#a2a89f;--p-line:#363a40;--p-accent:#5aa2ff}
+.phone-screen{position:relative;width:100%;height:100%;border-radius:31px;overflow:hidden;background:#e9ece4;color:var(--p-ink);font-size:14px}
+#pmap{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.p-layer{position:absolute;left:0;right:0;display:none}
+.phone[data-screen=home] .p-home,.phone[data-screen=preview] .p-preview,.phone[data-screen=nav] .p-nav,.phone[data-screen=arrived] .p-arrived{display:block}
+.p-home{top:0;padding:14px 12px 0}
+.searchbox{display:flex;gap:8px}
+.searchbox input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--p-line);background:var(--p-surface);padding:0 16px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.searchbox input::placeholder{color:var(--p-muted)}
+.round{width:44px;height:44px;border-radius:50%;border:1px solid var(--p-line);background:var(--p-surface);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.round svg{width:20px;height:20px}
+.chips{display:flex;gap:8px;margin-top:10px}
+.chip{height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--p-line);background:var(--p-surface);font-weight:500;font-size:13px}
+#suggest{margin-top:8px;border-radius:14px;background:var(--p-surface);border:1px solid var(--p-line);overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.sg{display:grid;grid-template-columns:1fr auto;gap:0 10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--p-line);background:none;padding:9px 14px}
+.sg:last-child{border-bottom:0}
+.sg-name{font-weight:600}
+.sg-dist{color:var(--p-muted);font-size:12px;align-self:center}
+.sg-addr{grid-column:1/-1;color:var(--p-muted);font-size:12px}
+.sg-empty{padding:12px 14px;color:var(--p-muted);font-size:13px}
+.p-fab{position:absolute;right:12px;bottom:58px;display:none}
+.phone[data-screen=home] .p-fab{display:block}
+.p-watch{position:absolute;left:12px;bottom:14px;display:none;height:32px;line-height:30px;padding:0 12px;border-radius:16px;background:var(--p-surface);border:1px solid var(--p-line);font-size:12px;font-weight:600;color:var(--p-accent)}
+.phone[data-screen=home] .p-watch{display:block}
+.p-watch.bad{color:#b83220}
+.p-preview,.p-arrived{bottom:0;background:var(--p-surface);border-radius:20px 20px 0 0;padding:16px 16px 20px;box-shadow:0 -6px 18px rgba(0,0,0,.18)}
+.pv-head{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.pv-head b{font-size:17px;font-weight:700;display:block}
+.pv-head span{color:var(--p-muted);font-size:13px}
+.x{width:32px;height:32px;border-radius:50%;border:1px solid var(--p-line);background:none;font-size:18px;line-height:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:14px 0;border:1px solid var(--p-line);border-radius:10px;overflow:hidden}
+.seg button{height:38px;border:0;background:none;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--p-accent);color:var(--p-surface)}
+.pv-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.pv-facts div{font-size:12px;color:var(--p-muted)}
+.pv-facts b{display:block;font-size:18px;font-weight:700;color:var(--p-ink)}
+.primary{width:100%;height:48px;border-radius:12px;border:0;background:var(--p-accent);color:var(--p-surface);font-weight:700;font-size:16px}
+.p-nav{top:0;bottom:0;pointer-events:none}
+.p-nav>*{pointer-events:auto}
+.nav-banner{margin:12px;border-radius:16px;background:#0b4fa0;color:#fff;padding:12px 14px;display:grid;grid-template-columns:52px 1fr;gap:2px 12px;align-items:center;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.nav-banner.warn{background:#8a5a00;grid-template-columns:1fr}
+.nav-banner.warn #nav-icon{display:none}
+#nav-icon{grid-row:1/3;width:52px;height:52px}
+#nav-dist{font-size:26px;font-weight:700;line-height:1.1}
+#nav-street{font-size:14px;font-weight:500}
+#nav-caption{margin:0 12px;padding:7px 12px;border-radius:10px;background:rgba(12,13,15,.82);color:#fff;font-size:12px}
+.nav-foot{position:absolute;left:0;right:0;bottom:0;background:var(--p-surface);border-radius:20px 20px 0 0;padding:12px 14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;box-shadow:0 -6px 18px rgba(0,0,0,.18)}
+.speed{grid-row:1/3;grid-column:1;width:54px;height:54px;border-radius:50%;border:2px solid var(--p-ink);display:grid;place-content:center;text-align:center;line-height:1}
+.speed b{font-size:19px;font-weight:700}
+.speed i{font-size:9px;font-style:normal;color:var(--p-muted)}
+#nav-left{grid-column:2;grid-row:1;font-weight:700;font-size:16px}
+.nav-sub{grid-column:2;grid-row:2;font-size:12px;color:var(--p-muted)}
+.nav-btns{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px}
+.nav-btns button{height:30px;padding:0 10px;white-space:nowrap;border-radius:8px;border:1px solid var(--p-line);background:none;font-size:12px;font-weight:600}
+.nav-btns .stop{background:#b83220;border-color:#b83220;color:#fff}
+.p-arrived b{font-size:18px;display:block}
+.p-arrived p{color:var(--p-muted);margin:2px 0 14px}
+</style>
+<main class="bench">
+  <section class="bay" aria-label="Điện thoại Android">
+    <h2>Điện thoại Android</h2>
+    <div class="phone" id="phone" data-screen="home" data-theme="light">
+      <div class="phone-screen">
+        <canvas id="pmap" aria-label="Bản đồ trên điện thoại"></canvas>
+        <div class="p-layer p-home">
+          <div class="searchbox">
+            <input id="search" type="search" autocomplete="off" placeholder="Tìm địa điểm, tên đường" aria-label="Tìm địa điểm">
+            <button class="round" id="theme" type="button" aria-label="Chuyển giao diện sáng hoặc tối"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg></button>
+          </div>
+          <div class="chips">
+            <button class="chip" id="chip-home" type="button">Nhà riêng</button>
+            <button class="chip" id="chip-work" type="button">Cơ quan</button>
+          </div>
+          <div id="suggest" hidden></div>
+        </div>
+        <div class="p-fab"><button class="round" id="locate" type="button" aria-label="Định vị lại"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+        <div class="p-watch" id="p-watch">Watch Fit 4: đã kết nối</div>
+        <div class="p-layer p-preview">
+          <div class="pv-head"><div><b id="pv-name"></b><span id="pv-addr"></span></div><button class="x" id="pv-cancel" type="button" aria-label="Bỏ chọn điểm đến">×</button></div>
+          <div class="seg" role="group" aria-label="Phương tiện">
+            <button id="veh-moto" type="button" aria-pressed="true">Xe máy</button>
+            <button id="veh-car" type="button" aria-pressed="false">Ô tô</button>
+          </div>
+          <div class="pv-facts">
+            <div><b id="pv-dist"></b>Quãng đường</div>
+            <div><b id="pv-time"></b>Thời gian</div>
+            <div><b id="pv-eta"></b>Đến nơi lúc</div>
+          </div>
+          <button class="primary" id="pv-start" type="button">Bắt đầu</button>
+        </div>
+        <div class="p-layer p-nav">
+          <div class="nav-banner" id="nav-banner"><span id="nav-icon"></span><span id="nav-dist"></span><span id="nav-street"></span></div>
+          <p id="nav-caption" hidden></p>
+          <div class="nav-foot">
+            <div class="speed"><b id="nav-speed">0</b><i>km/h</i></div>
+            <div id="nav-left"></div>
+            <div class="nav-btns"><button id="mute" type="button" aria-pressed="false">Bật tiếng</button><button id="stop" class="stop" type="button">Dừng</button></div>
+            <div class="nav-sub"><span id="nav-road"></span>, đến lúc <span id="nav-eta"></span></div>
+          </div>
+        </div>
+        <div class="p-layer p-arrived">
+          <b>Đã đến điểm đích</b>
+          <p id="ar-name"></p>
+          <button class="primary" id="ar-done" type="button">Kết thúc hành trình</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="link" id="link" aria-hidden="true">
+    <svg viewBox="0 0 64 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h56M12 3 4 10l8 7M52 3l8 7-8 7"/></svg>
+    <span>Wear Engine</span>
+  </div>
+
+<style>
+/* Đồng hồ: mọi kích thước bên trong .wlogical tính theo điểm ảnh logic 408 × 480 của Watch Fit 4. */
+.watch{--ws:.72;position:relative;padding:13px;border-radius:calc(86px*var(--ws) + 13px);background:#24272b;box-shadow:inset 0 0 0 2px #3b3f45,0 14px 30px -18px rgba(0,0,0,.6);margin:34px 0 30px}
+.watch::before,.watch::after{content:"";position:absolute;left:22%;right:22%;height:34px;background:#2f3338;z-index:-1}
+.watch::before{top:-30px;border-radius:10px 10px 0 0}
+.watch::after{bottom:-30px;border-radius:0 0 10px 10px}
+.crown{position:absolute;right:-7px;top:26%;width:8px;height:40px;border-radius:3px;background:#3b3f45}
+.watch.buzz{animation:buzz .12s linear 4}
+@keyframes buzz{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+.watch-screen{position:relative;width:calc(408px*var(--ws));height:calc(480px*var(--ws));border-radius:calc(86px*var(--ws));overflow:hidden;background:#000;cursor:pointer}
+.wlogical{position:absolute;left:0;top:0;width:408px;height:480px;transform:scale(var(--ws));transform-origin:0 0;color:#fff;font-family:"Be Vietnam Pro",sans-serif;line-height:1.15;background:#000}
+#wmap{position:absolute;inset:0;display:none}
+[data-map="1"][data-mode=map] #wmap{display:block}
+[data-screen=RECALCULATING] #wmap,[data-screen=LINK_LOST] #wmap{opacity:.3}
+.w-top,.w-bottom,.w-min,.w-state{position:absolute;left:0;right:0;display:none}
+[data-screen=NAVIGATING][data-mode=map] .w-top{display:flex}
+[data-screen=NAVIGATING][data-mode=map] .w-bottom{display:block}
+[data-screen=NAVIGATING][data-mode=turn] .w-min{display:flex}
+.watch-screen:not([data-screen=NAVIGATING]) .w-state{display:flex}
+.w-top{top:0;height:72px;padding:20px 52px 0;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:500;background:rgba(10,11,13,.84)}
+.w-speedbox b{font-size:38px;font-weight:700;line-height:1}
+.w-speedbox i{font-style:normal;font-size:17px;color:#aeb4bd;margin-left:5px}
+.w-gps{color:#5fcf86;font-weight:600}
+.w-bottom{bottom:0;height:156px;padding:12px 44px 0;background:rgba(10,11,13,.84)}
+.w-turn{display:flex;align-items:center;gap:14px}
+.w-turn span{width:60px;height:60px;flex:none}
+.w-turn b{font-size:46px;font-weight:700}
+#w-street{font-size:22px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#w-sum{font-size:19px;color:#aeb4bd;text-align:center;margin-top:6px}
+.w-min{top:0;bottom:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 40px;text-align:center}
+.w-min span{width:170px;height:170px}
+.w-min b{font-size:76px;font-weight:700;line-height:1}
+#w-min-street{font-size:26px;font-weight:500}
+#w-min-sum{font-size:20px;color:#aeb4bd}
+.w-state{top:0;bottom:0;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 44px;text-align:center}
+.w-state b{font-size:32px;font-weight:700}
+.w-state p{font-size:22px;color:#aeb4bd}
+[data-screen=LINK_LOST] .w-state b,[data-screen=DISCONNECTED] .w-state b{color:#ffb84a}
+[data-screen=ARRIVED] .w-state b{color:#5fcf86}
+.bt{font-weight:600}
+.buzzline{min-height:20px;font-size:13px;font-weight:600;color:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(3,auto);gap:6px 22px;margin:0;font-size:13px}
+.stats div{display:flex;flex-direction:column}
+.stats dt{color:var(--muted);font-size:12px}
+.stats dd{margin:0;font-weight:600}
+</style>
+  <section class="bay" aria-label="Huawei Watch Fit 4">
+    <h2>Huawei Watch Fit 4</h2>
+    <div class="watch" id="watch">
+      <span class="crown"></span>
+      <div class="watch-screen" id="wscreen" data-screen="DISCONNECTED" data-mode="map" data-map="0" tabindex="0" role="button" aria-label="Màn hình đồng hồ, chạm để đổi chế độ hiển thị">
+        <div class="wlogical">
+          <canvas id="wmap" width="408" height="480"></canvas>
+          <div class="w-top"><span id="w-time"></span><span class="w-speedbox"><b id="w-speed">0</b><i>km/h</i></span><span class="w-gps">GPS</span></div>
+          <div class="w-bottom">
+            <div class="w-turn"><span id="w-icon"></span><b id="w-dist"></b></div>
+            <p id="w-street"></p>
+            <p id="w-sum"></p>
+          </div>
+          <div class="w-min"><span id="w-min-icon"></span><b id="w-min-dist"></b><p id="w-min-street"></p><p id="w-min-sum"></p></div>
+          <div class="w-state"><b id="w-state-title"></b><p id="w-state-sub"></p></div>
+        </div>
+      </div>
+    </div>
+    <p class="bt" id="bt">Bluetooth: Đã kết nối</p>
+    <p class="buzzline"><span id="w-buzz" hidden></span></p>
+    <dl class="stats">
+      <div><dt>Lưu lượng</dt><dd id="s-rate">0 B/s</dd></div>
+      <div><dt>Độ trễ</dt><dd id="s-lat">0 ms</dd></div>
+      <div><dt>Khung đã gửi</dt><dd id="s-frames">0</dd></div>
+      <div><dt>Tổng dung lượng</dt><dd id="s-bytes">0 kB</dd></div>
+      <div><dt>Bị mất hoặc loại</dt><dd id="s-drop">0</dd></div>
+      <div><dt>Đồng hồ đang vẽ</dt><dd id="s-tiles">0 ô</dd></div>
+    </dl>
+  </section>
+</main>
+
+<style>
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 16px;border:2px solid var(--ink);border-radius:10px;background:var(--surface)}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.group>span{font-size:13px;color:var(--muted);font-weight:500}
+.btn{height:40px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:none;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.go{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.btn.fault[aria-pressed=true]{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.sm{padding:0 11px;min-width:44px}
+.clock{margin-left:auto;font-weight:600}
+.msgs{margin-top:18px}
+.msgs h2{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.msgs table{width:100%;border-collapse:collapse;font-size:13px}
+.msgs td{padding:4px 10px 4px 0;border-top:1px solid var(--line);white-space:nowrap}
+.msgs td:nth-child(3){font-weight:600;width:60%}
+.msgs tr.lost td{color:var(--danger)}
+.msgs .assume{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+<section class="controls" aria-label="Điều khiển mô phỏng">
+  <div class="group">
+    <button class="btn go" id="play" type="button">▶ Chạy thử</button>
+    <button class="btn" id="pause" type="button" disabled>⏸ Tạm dừng</button>
+  </div>
+  <div class="group" role="group" aria-label="Tốc độ mô phỏng">
+    <span>Tốc độ</span>
+    <button class="btn sm" data-mult="1" type="button" aria-pressed="true">×1</button>
+    <button class="btn sm" data-mult="2" type="button" aria-pressed="false">×2</button>
+    <button class="btn sm" data-mult="5" type="button" aria-pressed="false">×5</button>
+    <button class="btn sm" data-mult="10" type="button" aria-pressed="false">×10</button>
+  </div>
+  <div class="group">
+    <button class="btn fault" id="gps" type="button" aria-pressed="false">Giả lập mất GPS</button>
+    <button class="btn fault" id="btx" type="button" aria-pressed="false">Mất Bluetooth</button>
+    <button class="btn fault" id="wrong" type="button" aria-pressed="false" disabled>Đi sai đường</button>
+    <button class="btn" id="reset" type="button">Làm lại</button>
+  </div>
+  <span class="clock" id="s-clock">08:05</span>
+</section>
+
+<section class="msgs" aria-label="Bản tin đồng bộ gần nhất">
+  <h2>Bản tin đồng bộ gần nhất</h2>
+  <table><tbody id="log"></tbody></table>
+  <p class="assume">Kênh truyền mô phỏng giả định độ trễ 180 ms, 3 kB/s, khung tối đa 900 byte. Số liệu thật phải đo trên Watch Fit 4.</p>
+</section>
+
+</div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

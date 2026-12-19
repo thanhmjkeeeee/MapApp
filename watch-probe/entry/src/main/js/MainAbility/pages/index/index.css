@@ -1,0 +1,93 @@
+.root {
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+}
+
+.cv {
+    left: 44px;
+    top: 36px;
+    width: 320px;
+    height: 100px;
+    background-color: #000000;
+}
+
+.brand {
+    left: 44px;
+    top: 170px;
+    width: 320px;
+    height: 60px;
+    font-size: 48px;
+    color: #2b8cff;
+    text-align: center;
+}
+
+.clock {
+    left: 44px;
+    top: 240px;
+    width: 320px;
+    height: 50px;
+    font-size: 40px;
+    color: #ffffff;
+    text-align: center;
+}
+
+.hint {
+    left: 44px;
+    top: 310px;
+    width: 320px;
+    height: 30px;
+    font-size: 20px;
+    color: #aeb4bd;
+    text-align: center;
+}
+
+.line {
+    left: 40px;
+    width: 328px;
+    height: 28px;
+    font-size: 18px;
+    letter-spacing: 0px;
+    color: #ffffff;
+    text-align: left;
+}
+
+.l1 {
+    top: 144px;
+}
+
+.l2 {
+    top: 174px;
+}
+
+.l3 {
+    top: 204px;
+}
+
+.l4 {
+    top: 234px;
+}
+
+.l5 {
+    top: 264px;
+}
+
+.l6 {
+    top: 294px;
+}
+
+.l7 {
+    top: 324px;
+}
+
+.l8 {
+    top: 354px;
+}
+
+.l9 {
+    top: 384px;
+}
+
+.l10 {
+    top: 414px;
+}

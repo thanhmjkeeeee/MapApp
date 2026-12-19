@@ -1,0 +1,17 @@
+# Thư viện và bản dựng
+node_modules/
+oh_modules/
+build/
+.hvigor/
+.preview/
+.idea/
+.cxx/
+.test/
+local.properties
+oh-package-lock.json5
+
+# Chữ ký: không đưa lên kho mã
+*.p12
+*.csr
+*.cer
+*.p7b
